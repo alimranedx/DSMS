@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { DEFAULT_CLASS_LEVELS, PERMISSIONS, ROLE_CODES, SCHOOL_DEFAULTS } from '@ais/shared';
+import { seedRichBangladeshDemo } from './seed-demo-bd';
 
 const prisma = new PrismaClient();
 
@@ -1734,6 +1735,9 @@ async function main() {
       create: { userId: u.id, roleId: roleIdByCode.get(st.role)!, isDefault: true },
     });
   }
+
+  // 18. Rich Client-Demo Bangladeshi School Operations Dataset (idempotent!)
+  await seedRichBangladeshDemo(prisma);
 
   console.log('Seed complete!');
   console.log('  Super Admin : admin@ais.edu.bd      / 01700000001 | Pass: Admin@1234');

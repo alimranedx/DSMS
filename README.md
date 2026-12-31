@@ -114,7 +114,20 @@ npm run dev:web
 | **Parent / Guardian** | Md. Karim Rahman | `parent@ais.edu.bd` | `01711000001` | `Parent@1234` | `/en/portal/parent` *(2 children + Parent Control)* |
 | **Student (Kids Portal)** | Tasnim Rahman | `AIS-2027-BV-301` | — | PIN: `1234` | `/en/portal/student` *(use **Student (PIN)** tab)* |
 
+### Extra Demo Accounts (Full Bangladesh School Dataset)
+The seed also includes a realistic **client-presentation dataset** (**13 staff, 7 parent families, 18 students across 6 sections from Play to Class 5, 46 conflict-free routine slots, 90 attendance logs, 43 exam marks, 9 Play–KG rubrics, 18 invoices, 4 CRM inquiries, 2 leave requests, 6 payroll records**):
+
+- **Play Teacher (EV Rose):** `shirin@ais.edu.bd` / `01722000002` / `Teacher@1234` *(also Nursery `rashid@`, KG `sumaiya@`, Class 1 `imran@`, Class 5 `mehreen@`)*
+- **Exam Controller:** `exam@ais.edu.bd` / `01777000001` / `Staff@1234`
+- **HR Officer:** `hr@ais.edu.bd` / `01788000001` / `Staff@1234`
+- **Parent (3 children across Play, KG & Class 5):** `nargis@ais.edu.bd` / `01711000002` / `Parent@1234`
+- **Class 5 Student (Kids Portal):** `AIS-2027-EV-501` / PIN `1234` *(Zarif Hossain)*
+
 ### Extra Testing Flows
+- **Public Result Lookup (`/en/results` or `/bn/results`):**
+  - *GPA 5.00 Passed (Class 5):* `AIS-2027-EV-501` · DOB `2015-02-09`
+  - *BD Fail Rule GPA 0.00 (Class 3):* `AIS-2027-BV-303` · DOB `2017-09-03`
+  - *Play–KG Descriptive Rubric (KG):* `AIS-2027-EV-201` · DOB `2020-04-11`
 - **One-Time Admission Claim Code:** `AIS-DEMO-2027` → register on `/en/register` (**Claim Code** tab) to link *Ayaan Rahman (Play, EV)*.
 - **Gate Pickup Verification Pass:** `AIS-PICKUP-DEMO-001` → verify on `/en/portal/gate` (shows valid pickup for *Ayaan Rahman*).
 - **Parent Child-Info Request:** On `/en/register` (**Child Info** tab), submit `AIS-2027-EV-001`, DOB `2022-05-12`, BRN last 4 `8901` → approve in `/en/portal/admin/parent-requests`.
