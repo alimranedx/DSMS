@@ -247,24 +247,42 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
         </div>
       )}
 
-      {/* Printable Money Receipt Modal */}
+      {/* Bilingual Dual-Copy Money Receipt Modal (Student Copy + Office Copy) */}
       {receipt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border surface p-6 shadow-2xl">
-            <div className="text-center">
-              <div className="text-xs font-bold uppercase tracking-widest text-brand-700">Advance International School</div>
-              <h2 className="mt-1 text-xl font-extrabold">Money Receipt</h2>
-              <div className="mt-1 font-mono text-xs text-muted">{receipt.receiptNo}</div>
-            </div>
-            <div className="mt-5 space-y-2 border-y py-4 text-sm dark:border-slate-800">
-              <div className="flex justify-between"><span className="text-muted">Student</span><strong>{receipt.studentName}</strong></div>
-              <div className="flex justify-between"><span className="text-muted">Fee Head</span><strong>{receipt.title}</strong></div>
-              <div className="flex justify-between"><span className="text-muted">Method</span><strong>{receipt.method}</strong></div>
-              {receipt.txRef && <div className="flex justify-between"><span className="text-muted">TxID</span><strong className="font-mono">{receipt.txRef}</strong></div>}
-              <div className="flex justify-between pt-2 text-base"><span>Total Paid</span><strong className="text-brand-700">৳ {receipt.amount.toLocaleString()}</strong></div>
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="grid gap-6 sm:grid-cols-2">
+              {(['STUDENT COPY / শিক্ষার্থী কপি', 'OFFICE COPY / অফিস কপি'] as const).map((copyLabel) => (
+                <div key={copyLabel} className="rounded-2xl border-2 border-dashed border-brand-700/40 p-4">
+                  <div className="text-center">
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-brand-700 dark:text-brand-400">
+                      {copyLabel}
+                    </div>
+                    <div className="mt-1 text-sm font-extrabold">
+                      {isBn ? 'অ্যাডভান্স ইন্টারন্যাশনাল স্কুল' : 'Advance International School'}
+                    </div>
+                    <div className="text-xs font-bold">{isBn ? 'মানি রসিদ (Money Receipt)' : 'Money Receipt'}</div>
+                    <div className="mt-1 font-mono text-[11px] text-muted">{receipt.receiptNo}</div>
+                  </div>
+                  <div className="mt-4 space-y-1.5 border-y py-3 text-xs dark:border-slate-800">
+                    <div className="flex justify-between gap-2"><span className="text-muted">{isBn ? 'শিক্ষার্থী' : 'Student'}</span><strong className="text-right">{receipt.studentName}</strong></div>
+                    <div className="flex justify-between gap-2"><span className="text-muted">{isBn ? 'খাত' : 'Fee Head'}</span><strong className="text-right">{receipt.title}</strong></div>
+                    <div className="flex justify-between gap-2"><span className="text-muted">{isBn ? 'মাধ্যম' : 'Method'}</span><strong>{receipt.method}</strong></div>
+                    {receipt.txRef && <div className="flex justify-between gap-2"><span className="text-muted">TxID</span><strong className="font-mono">{receipt.txRef}</strong></div>}
+                    <div className="flex justify-between border-t pt-2 text-sm dark:border-slate-800">
+                      <span>{isBn ? 'মোট পরিশোধিত' : 'Total Paid'}</span>
+                      <strong className="text-brand-700 dark:text-brand-300">৳ {receipt.amount.toLocaleString()}</strong>
+                    </div>
+                  </div>
+                  <div className="mt-8 flex justify-between text-[10px] font-bold text-muted">
+                    <span className="border-t pt-1">{isBn ? 'অভিভাবক' : 'Guardian'}</span>
+                    <span className="border-t pt-1">{isBn ? 'হিসাবরক্ষক' : 'Accountant'}</span>
+                  </div>
+                </div>
+              ))}
             </div>
             <div className="mt-5 flex flex-wrap gap-2 print:hidden">
-              <button type="button" onClick={() => window.print()} className="flex-1 rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white"><Printer className="mr-1 inline h-3.5 w-3.5" /> Print Receipt</button>
+              <button type="button" onClick={() => window.print()} className="flex-1 rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white"><Printer className="mr-1 inline h-3.5 w-3.5" /> {isBn ? 'রসিদ প্রিন্ট করুন' : 'Print Dual Copy'}</button>
               {canVoid && receipt.paymentId && !receipt.voided && (
                 <button
                   type="button"

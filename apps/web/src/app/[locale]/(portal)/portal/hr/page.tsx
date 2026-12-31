@@ -2,8 +2,9 @@
 
 import { useEffect, useState, use } from 'react';
 import { Plus, UserCog, X } from 'lucide-react';
-import type { Locale } from '@ais/shared';
+import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/components/auth-provider';
 
 interface StaffRow {
   id: string;
@@ -18,6 +19,8 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
   const { locale: raw } = use(params);
   const locale: Locale = raw === 'bn' ? 'bn' : 'en';
   const isBn = locale === 'bn';
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission(PERMISSIONS.HR_STAFF_MANAGE);
 
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [open, setOpen] = useState(false);
@@ -57,9 +60,11 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
             {isBn ? 'শিক্ষক, হিসাবরক্ষক বা অফিস স্টাফ অ্যাকাউন্ট তৈরি ও রোল নির্ধারণ।' : 'Onboard teachers, accountants, clerks & assign RBAC roles.'}
           </p>
         </div>
-        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
-          <Plus className="h-4 w-4" /> {isBn ? 'নতুন স্টাফ যোগ' : 'Add Staff Account'}
-        </button>
+        {canManage && (
+          <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+            <Plus className="h-4 w-4" /> {isBn ? 'নতুন স্টাফ যোগ' : 'Add Staff Account'}
+          </button>
+        )}
       </div>
 
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</div>}

@@ -2,8 +2,9 @@
 
 import { useEffect, useState, use } from 'react';
 import { Copy, KeyRound, Plus, Search, Users, X } from 'lucide-react';
-import type { Locale } from '@ais/shared';
+import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/components/auth-provider';
 
 interface StudentRow {
   id: string;
@@ -33,6 +34,9 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
   const { locale: raw } = use(params);
   const locale: Locale = raw === 'bn' ? 'bn' : 'en';
   const isBn = locale === 'bn';
+  const { hasPermission } = useAuth();
+  const canCreate = hasPermission(PERMISSIONS.STUDENTS_PROFILE_CREATE);
+  const canGenClaim = hasPermission(PERMISSIONS.PARENTS_CLAIM_CODE_GENERATE);
 
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [sections, setSections] = useState<SectionOpt[]>([]);
@@ -114,9 +118,11 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
               : 'Admit students with auto-generated IDs & printable Parent Claim Codes.'}
           </p>
         </div>
-        <button type="button" onClick={() => setAdmitOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700">
-          <Plus className="h-4 w-4" /> {isBn ? 'নতুন শিক্ষার্থী ভর্তি' : 'Admit New Student'}
-        </button>
+        {canCreate && (
+          <button type="button" onClick={() => setAdmitOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700">
+            <Plus className="h-4 w-4" /> {isBn ? 'নতুন শিক্ষার্থী ভর্তি' : 'Admit New Student'}
+          </button>
+        )}
       </div>
 
       {claimBanner && (
@@ -163,7 +169,7 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
               <th className="px-4 py-3">{isBn ? 'নাম' : 'Name'}</th>
               <th className="px-4 py-3">{isBn ? 'শ্রেণি ও ভার্সন' : 'Class / Version'}</th>
               <th className="px-4 py-3">{isBn ? 'অভিভাবক' : 'Guardian'}</th>
-              <th className="px-4 py-3 text-right">Claim Code</th>
+              {canGenClaim && <th className="px-4 py-3 text-right">Claim Code</th>}
             </tr>
           </thead>
           <tbody className="divide-y dark:divide-slate-800">
@@ -183,11 +189,13 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
                   <td className="px-4 py-3 text-xs">
                     {g ? <><div className="font-semibold">{g.fullName}</div><div className="text-muted">{g.phone}</div></> : '—'}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <button type="button" onClick={() => genClaim(st.id)} className="inline-flex items-center gap-1 rounded-lg border surface px-2.5 py-1.5 text-xs font-bold hover:border-brand-500">
-                      <KeyRound className="h-3.5 w-3.5 text-gold-500" /> {isBn ? 'কোড তৈরি' : 'Claim Code'}
-                    </button>
-                  </td>
+                  {canGenClaim && (
+                    <td className="px-4 py-3 text-right">
+                      <button type="button" onClick={() => genClaim(st.id)} className="inline-flex items-center gap-1 rounded-lg border surface px-2.5 py-1.5 text-xs font-bold hover:border-brand-500">
+                        <KeyRound className="h-3.5 w-3.5 text-gold-500" /> {isBn ? 'কোড তৈরি' : 'Claim Code'}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               );
             })}

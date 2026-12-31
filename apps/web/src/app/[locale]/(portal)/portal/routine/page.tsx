@@ -48,11 +48,13 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
       setForm((p) => ({ ...p, subjectId: p.subjectId || d.subjects[0]?.id || '' }));
       loadSlots(firstSec);
     });
-    apiFetch<typeof staff>('/erp/staff').then((st) => {
-      setStaff(st);
-      setForm((p) => ({ ...p, teacherUserId: p.teacherUserId || st[0]?.id || '' }));
-    }).catch(() => {});
-  }, []);
+    if (canManage) {
+      apiFetch<typeof staff>('/erp/staff').then((st) => {
+        setStaff(st);
+        setForm((p) => ({ ...p, teacherUserId: p.teacherUserId || st[0]?.id || '' }));
+      }).catch(() => {});
+    }
+  }, [canManage]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +77,10 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
             {isBn ? 'ক্লাস রুটিন ও টাইমটেবিল' : 'Class Routine & Timetable'}
           </h1>
           <p className="text-xs text-muted sm:text-sm">
-            {isBn ? 'একই সময়ে একজন শিক্ষকের ডাবল ক্লাস স্বয়ংক্রিয়ভাবে ব্লক হয়।' : 'Built-in teacher double-booking conflict protection (Sun–Thu; Fri–Sat weekend).'}
+            {isBn ? 'একই সময়ে একজন শিক্ষকের ডাবল ক্লাস স্বয়ংক্রিয়ভাবে ব্লক হয়।' : 'Built-in teacher double-booking conflict protection.'}
+            <span className="ml-2 inline-block rounded-full bg-gold-400/20 px-2.5 py-0.5 text-[10px] font-bold text-gold-600 dark:text-gold-400">
+              {isBn ? 'শুক্র–শনি: সাপ্তাহিক ছুটি' : 'Fri–Sat: Weekend'}
+            </span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -2,8 +2,9 @@
 
 import { useEffect, useState, use } from 'react';
 import { Landmark, Plus, Trash2, X } from 'lucide-react';
-import type { Locale } from '@ais/shared';
+import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/components/auth-provider';
 
 interface CashbookData {
   summary: { totalIncome: number; totalExpense: number; netBalance: number };
@@ -22,6 +23,8 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
   const { locale: raw } = use(params);
   const locale: Locale = raw === 'bn' ? 'bn' : 'en';
   const isBn = locale === 'bn';
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission(PERMISSIONS.ACCOUNTS_LEDGER_MANAGE);
 
   const [data, setData] = useState<CashbookData>({ summary: { totalIncome: 0, totalExpense: 0, netBalance: 0 }, entries: [] });
   const [open, setOpen] = useState(false);
@@ -55,9 +58,11 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
             {isBn ? 'ফি আদায় অটোমেটিক আয় হিসেবে যুক্ত হয়; সকল ব্যয় এখানে রেকর্ড করুন।' : 'Track school income, salaries, rent, utilities, van fuel & net balance.'}
           </p>
         </div>
-        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
-          <Plus className="h-4 w-4" /> {isBn ? 'নতুন এন্ট্রি' : 'Add Entry'}
-        </button>
+        {canManage && (
+          <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+            <Plus className="h-4 w-4" /> {isBn ? 'নতুন এন্ট্রি' : 'Add Entry'}
+          </button>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -93,7 +98,9 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
                 <td className="px-4 py-3 text-xs">{e.method}</td>
                 <td className={`px-4 py-3 text-right font-extrabold ${e.type === 'INCOME' ? 'text-brand-700' : 'text-rose-600'}`}>৳ {e.amount.toLocaleString()}</td>
                 <td className="px-4 py-3 text-right">
-                  <button type="button" onClick={async () => { await apiFetch(`/erp/accounts/cashbook/${e.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                  {canManage && (
+                    <button type="button" onClick={async () => { await apiFetch(`/erp/accounts/cashbook/${e.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                  )}
                 </td>
               </tr>
             ))}

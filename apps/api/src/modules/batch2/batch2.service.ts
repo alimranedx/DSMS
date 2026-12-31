@@ -7,13 +7,16 @@ import {
 import type { HolidayType, InquiryStatus, LeaveStatus, LeaveType, PaymentMethod, RubricLevel, SchoolDay } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { ScopeService } from '../rbac/scope.service';
 import { SchoolErpService } from '../school-erp/school-erp.service';
+import type { RequestUser } from '../../common/decorators/current-user.decorator';
 
 @Injectable()
 export class Batch2Service {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly scope: ScopeService,
     private readonly erp: SchoolErpService,
   ) {}
 
@@ -252,9 +255,19 @@ export class Batch2Service {
   // ============================================================
   // 4. CLASS ROUTINE / TIMETABLE (Teacher Double-Booking Guard!)
   // ============================================================
-  async listRoutine(sectionId?: string) {
+  async listRoutine(user: RequestUser, sectionId?: string) {
+    if (sectionId) {
+      await this.scope.assertSectionAccess(user, sectionId);
+    }
+    const allowedSections = await this.scope.getAllowedSectionIds(user);
+    if (!sectionId && allowedSections !== null && allowedSections.length === 0) return [];
+
     return this.prisma.classRoutineSlot.findMany({
-      where: sectionId ? { sectionId } : undefined,
+      where: sectionId
+        ? { sectionId }
+        : allowedSections !== null
+          ? { sectionId: { in: allowedSections } }
+          : undefined,
       include: {
         section: { include: { classLevel: true, version: true } },
         subject: true,
@@ -313,7 +326,8 @@ export class Batch2Service {
   // ============================================================
   // 5. PLAY–KG DESCRIPTIVE RUBRIC GRADING
   // ============================================================
-  async getKgRubrics(examId: string, sectionId: string) {
+  async getKgRubrics(user: RequestUser, examId: string, sectionId: string) {
+    await this.scope.assertSectionAccess(user, sectionId);
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: { sectionId, status: 'ACTIVE', student: { deletedAt: null } },
       include: { student: { select: { id: true, studentCode: true, nameEn: true, nameBn: true } } },
@@ -341,21 +355,25 @@ export class Batch2Service {
     });
   }
 
-  async saveKgRubricsBulk(body: {
-    examId: string;
-    sectionId: string;
-    items: Array<{
-      studentId: string;
-      handwriting: RubricLevel;
-      rhymes: RubricLevel;
-      speaking: RubricLevel;
-      manners: RubricLevel;
-      hygiene: RubricLevel;
-      art: RubricLevel;
-      participation: RubricLevel;
-      teacherNote?: string;
-    }>;
-  }) {
+  async saveKgRubricsBulk(
+    user: RequestUser,
+    body: {
+      examId: string;
+      sectionId: string;
+      items: Array<{
+        studentId: string;
+        handwriting: RubricLevel;
+        rhymes: RubricLevel;
+        speaking: RubricLevel;
+        manners: RubricLevel;
+        hygiene: RubricLevel;
+        art: RubricLevel;
+        participation: RubricLevel;
+        teacherNote?: string;
+      }>;
+    },
+  ) {
+    await this.scope.assertSectionAccess(user, body.sectionId);
     await this.prisma.$transaction(
       body.items.map((it) =>
         this.prisma.kgRubricEntry.upsert({
@@ -496,6 +514,15 @@ export class Batch2Service {
     });
   }
 
+  async listPayrollStaffOptions() {
+    const { campus } = await this.getCampusAndYear();
+    return this.prisma.user.findMany({
+      where: { campusId: campus.id, accountType: 'STAFF', deletedAt: null },
+      select: { id: true, fullName: true },
+      orderBy: { fullName: 'asc' },
+    });
+  }
+
   async listPayroll() {
     const { campus } = await this.getCampusAndYear();
     const rows = await this.prisma.payrollRecord.findMany({
@@ -588,8 +615,9 @@ export class Batch2Service {
     return { ...result, netPay: Number(result.netPay) };
   }
 
-  // Printable Document Data (Report Card, Admit Card, ID Card, TC)
-  async getStudentDocumentData(studentId: string) {
+  // Printable Document Data (Scope-checked FIRST to prevent ID enumeration!)
+  async getStudentDocumentData(user: RequestUser, studentId: string) {
+    await this.scope.assertStudentAccess(user, studentId);
     const [campus, student, reports] = await Promise.all([
       this.prisma.campus.findFirst({ where: { isDefault: true } }),
       this.prisma.student.findUnique({

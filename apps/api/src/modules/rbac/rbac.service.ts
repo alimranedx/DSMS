@@ -112,7 +112,21 @@ export class RbacService {
       orderBy: [{ sortOrder: 'asc' }, { labelEn: 'asc' }],
     });
 
-    const canSee = (requiredPermission: string | null) => {
+    const canSee = (code: string, requiredPermission: string | null) => {
+      // Keep role-exclusive dashboards out of SUPER_ADMIN's sidebar clutter
+      if (
+        isSuperAdmin &&
+        ['DASH_PARENT', 'PARENT_CONTROL', 'DASH_STUDENT', 'DASH_TEACHER'].includes(code)
+      ) {
+        return false;
+      }
+      // Keep Parent sidebar focused on their dedicated live workspace
+      if (
+        activeRoleCode === 'PARENT' &&
+        ['GRP_STUDENTS', 'ERP_STUDENTS', 'ERP_FEES', 'B2_DOCS'].includes(code)
+      ) {
+        return false;
+      }
       if (!requiredPermission) return true;
       if (isSuperAdmin) return true;
       return permSet.has(requiredPermission);
@@ -132,7 +146,7 @@ export class RbacService {
 
       for (const row of rows) {
         const children = buildLevel(row.id);
-        const visibleSelf = canSee(row.requiredPermission);
+        const visibleSelf = canSee(row.code, row.requiredPermission);
 
         // Include leaf if permitted; include group if permitted and has either route or visible children
         if (visibleSelf && (row.route || children.length > 0)) {

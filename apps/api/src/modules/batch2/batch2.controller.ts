@@ -69,11 +69,11 @@ export class Batch2Controller {
     return this.service.deleteHoliday(id);
   }
 
-  // Routine / Timetable
+  // Routine / Timetable (scoped!)
   @Get('routine')
   @RequirePermission(PERMISSIONS.ACADEMIC_ROUTINE_VIEW)
-  listRoutine(@Query('sectionId') sectionId?: string) {
-    return this.service.listRoutine(sectionId);
+  listRoutine(@CurrentUser() user: RequestUser, @Query('sectionId') sectionId?: string) {
+    return this.service.listRoutine(user, sectionId);
   }
 
   @Post('routine')
@@ -88,17 +88,24 @@ export class Batch2Controller {
     return this.service.deleteRoutineSlot(id);
   }
 
-  // Play–KG Rubric Grading
+  // Play–KG Rubric Grading (scoped!)
   @Get('rubrics')
   @RequirePermission(PERMISSIONS.EXAMS_SETUP_VIEW)
-  getKgRubrics(@Query('examId') examId: string, @Query('sectionId') sectionId: string) {
-    return this.service.getKgRubrics(examId, sectionId);
+  getKgRubrics(
+    @CurrentUser() user: RequestUser,
+    @Query('examId') examId: string,
+    @Query('sectionId') sectionId: string,
+  ) {
+    return this.service.getKgRubrics(user, examId, sectionId);
   }
 
   @Post('rubrics/bulk')
   @RequirePermission(PERMISSIONS.EXAMS_MARKS_ENTER)
-  saveKgRubricsBulk(@Body(new ZodValidationPipe(bulkKgRubricSchema)) body: any) {
-    return this.service.saveKgRubricsBulk(body);
+  saveKgRubricsBulk(
+    @CurrentUser() user: RequestUser,
+    @Body(new ZodValidationPipe(bulkKgRubricSchema)) body: any,
+  ) {
+    return this.service.saveKgRubricsBulk(user, body);
   }
 
   // Annual Promotion Wizard
@@ -111,8 +118,9 @@ export class Batch2Controller {
     return this.service.promoteStudentsBulk(body, user.userId);
   }
 
-  // HR Leave Requests
+  // HR Leave Requests (staff-only!)
   @Get('leaves')
+  @RequirePermission(PERMISSIONS.HR_SELF_VIEW)
   listLeaves(@CurrentUser() user: RequestUser) {
     const canApprove =
       user.activeRoleCode === 'SUPER_ADMIN' ||
@@ -121,6 +129,7 @@ export class Batch2Controller {
   }
 
   @Post('leaves')
+  @RequirePermission(PERMISSIONS.HR_SELF_VIEW)
   createLeave(
     @Body(new ZodValidationPipe(createStaffLeaveSchema)) body: any,
     @CurrentUser() user: RequestUser,
@@ -136,6 +145,13 @@ export class Batch2Controller {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.reviewLeave(id, body.status, body.reviewNote, user.userId);
+  }
+
+  // Minimal staff dropdown for Accountant payroll preparation (no full HR access needed!)
+  @Get('payroll/staff-options')
+  @RequirePermission(PERMISSIONS.HR_PAYROLL_PREPARE)
+  listPayrollStaffOptions() {
+    return this.service.listPayrollStaffOptions();
   }
 
   // Monthly Payroll (with Eid Bonus + Auto Cashbook Expense!)
@@ -161,10 +177,10 @@ export class Batch2Controller {
     return this.service.payPayroll(id, body.method, user.userId);
   }
 
-  // Printable Document Bundle (ID Card, Admit Card, Report Card, TC)
+  // Printable Document Bundle (Scope-checked!)
   @Get('documents/student/:studentId')
   @RequirePermission(PERMISSIONS.STUDENTS_PROFILE_VIEW)
-  getStudentDoc(@Param('studentId') studentId: string) {
-    return this.service.getStudentDocumentData(studentId);
+  getStudentDoc(@CurrentUser() user: RequestUser, @Param('studentId') studentId: string) {
+    return this.service.getStudentDocumentData(user, studentId);
   }
 }

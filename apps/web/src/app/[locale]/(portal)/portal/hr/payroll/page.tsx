@@ -53,11 +53,13 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
 
   useEffect(() => {
     load();
-    apiFetch<typeof staff>('/erp/staff').then((st) => {
-      setStaff(st);
-      setPayForm((p) => ({ ...p, staffUserId: p.staffUserId || st[0]?.id || '' }));
-    }).catch(() => {});
-  }, []);
+    if (canPreparePayroll) {
+      apiFetch<typeof staff>('/b2/payroll/staff-options').then((st) => {
+        setStaff(st);
+        setPayForm((p) => ({ ...p, staffUserId: p.staffUserId || st[0]?.id || '' }));
+      }).catch(() => {});
+    }
+  }, [canPreparePayroll]);
 
   const submitLeave = async (e: React.FormEvent) => {
     e.preventDefault();

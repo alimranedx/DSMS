@@ -282,8 +282,10 @@ export class SchoolErpService {
   // ============================================================
   // ACADEMICS
   // ============================================================
-  async getAcademics() {
+  async getAcademics(user?: RequestUser) {
     const { campus } = await this.getCampusAndYear();
+    const allowedSectionIds = user ? await this.scope.getAllowedSectionIds(user) : null;
+
     const [years, versions, shifts, classes, sections, subjects] = await Promise.all([
       this.prisma.academicYear.findMany({
         where: { campusId: campus.id },
@@ -293,7 +295,10 @@ export class SchoolErpService {
       this.prisma.shift.findMany({ orderBy: { startTime: 'asc' } }),
       this.prisma.classLevel.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.section.findMany({
-        where: { campusId: campus.id },
+        where: {
+          campusId: campus.id,
+          ...(allowedSectionIds !== null ? { id: { in: allowedSectionIds } } : {}),
+        },
         include: {
           version: true,
           shift: true,

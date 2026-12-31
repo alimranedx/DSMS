@@ -668,7 +668,7 @@ async function main() {
     route: '/portal/hr/payroll',
     icon: 'Wallet',
     sortOrder: 62,
-    requiredPermission: PERMISSIONS.HR_STAFF_VIEW,
+    requiredPermission: PERMISSIONS.HR_PAYROLL_PREPARE,
   });
 
   await upsertMenu({
@@ -1708,10 +1708,40 @@ async function main() {
     });
   }
 
+  // 11b. Additional Demo Staff Roles: Principal, Office Clerk, Gate Support
+  const extraStaff = [
+    { email: 'principal@ais.edu.bd', phone: '01744000001', fullName: 'Dr. Farzana Hossain (Principal)', pass: 'Principal@1234', role: ROLE_CODES.PRINCIPAL },
+    { email: 'office@ais.edu.bd', phone: '01755000001', fullName: 'Md. Tanvir Alam (Office)', pass: 'Office@1234', role: ROLE_CODES.OFFICE_CLERK },
+    { email: 'gate@ais.edu.bd', phone: '01766000001', fullName: 'Md. Jalal Uddin (Gate)', pass: 'Gate@1234', role: ROLE_CODES.GATE_SUPPORT_STAFF },
+  ];
+  for (const st of extraStaff) {
+    const u = await prisma.user.upsert({
+      where: { email: st.email },
+      update: {},
+      create: {
+        campusId: campus.id,
+        accountType: 'STAFF',
+        fullName: st.fullName,
+        email: st.email,
+        phone: st.phone,
+        passwordHash: await bcrypt.hash(st.pass, 10),
+        preferredLocale: 'en',
+      },
+    });
+    await prisma.userRole.upsert({
+      where: { userId_roleId: { userId: u.id, roleId: roleIdByCode.get(st.role)! } },
+      update: {},
+      create: { userId: u.id, roleId: roleIdByCode.get(st.role)!, isDefault: true },
+    });
+  }
+
   console.log('Seed complete!');
   console.log('  Super Admin : admin@ais.edu.bd      / 01700000001 | Pass: Admin@1234');
+  console.log('  Principal   : principal@ais.edu.bd  / 01744000001 | Pass: Principal@1234');
+  console.log('  Office Clerk: office@ais.edu.bd     / 01755000001 | Pass: Office@1234');
   console.log('  Teacher     : teacher@ais.edu.bd    / 01722000001 | Pass: Teacher@1234');
   console.log('  Accountant  : accountant@ais.edu.bd / 01733000001 | Pass: Account@1234');
+  console.log('  Gate Staff  : gate@ais.edu.bd       / 01766000001 | Pass: Gate@1234');
   console.log('  Demo Parent : parent@ais.edu.bd     / 01711000001 | Pass: Parent@1234');
   console.log('  Demo Student: AIS-2027-BV-301                     | PIN : 1234');
   console.log('  Claim Code  : AIS-DEMO-2027 (links to Ayaan Rahman - Play, EV)');

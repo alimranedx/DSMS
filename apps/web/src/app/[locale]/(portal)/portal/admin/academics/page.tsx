@@ -2,8 +2,9 @@
 
 import { useEffect, useState, use } from 'react';
 import { BookOpen, Plus, X } from 'lucide-react';
-import type { Locale } from '@ais/shared';
+import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/components/auth-provider';
 
 interface AcademicsData {
   years: Array<{ id: string; year: number; name: string; isCurrent: boolean }>;
@@ -27,6 +28,8 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
   const { locale: raw } = use(params);
   const locale: Locale = raw === 'bn' ? 'bn' : 'en';
   const isBn = locale === 'bn';
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE);
 
   const [data, setData] = useState<AcademicsData | null>(null);
   const [secModal, setSecModal] = useState(false);
@@ -89,14 +92,16 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
             {isBn ? 'ভার্সন, শিফট, শ্রেণি, সেকশন ও বিষয় পরিচালনা।' : 'Versions, shifts, Play–Class 5 levels, sections & subjects.'}
           </p>
         </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setSecModal(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">
-            <Plus className="h-4 w-4" /> {isBn ? 'নতুন সেকশন' : 'Add Section'}
-          </button>
-          <button type="button" onClick={() => setSubjModal(true)} className="inline-flex items-center gap-1.5 rounded-xl border surface px-4 py-2 text-xs font-bold hover:border-brand-500">
-            <Plus className="h-4 w-4" /> {isBn ? 'নতুন বিষয়' : 'Add Subject'}
-          </button>
-        </div>
+        {canManage && (
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setSecModal(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">
+              <Plus className="h-4 w-4" /> {isBn ? 'নতুন সেকশন' : 'Add Section'}
+            </button>
+            <button type="button" onClick={() => setSubjModal(true)} className="inline-flex items-center gap-1.5 rounded-xl border surface px-4 py-2 text-xs font-bold hover:border-brand-500">
+              <Plus className="h-4 w-4" /> {isBn ? 'নতুন বিষয়' : 'Add Subject'}
+            </button>
+          </div>
+        )}
       </div>
 
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</div>}

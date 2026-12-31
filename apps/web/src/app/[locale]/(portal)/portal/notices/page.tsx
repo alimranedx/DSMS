@@ -2,8 +2,9 @@
 
 import { useEffect, useState, use } from 'react';
 import { Bell, Plus, Trash2, X } from 'lucide-react';
-import type { Locale } from '@ais/shared';
+import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/components/auth-provider';
 
 interface NoticeRow {
   id: string;
@@ -21,6 +22,8 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
   const { locale: raw } = use(params);
   const locale: Locale = raw === 'bn' ? 'bn' : 'en';
   const isBn = locale === 'bn';
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission(PERMISSIONS.COMMS_NOTICE_MANAGE);
 
   const [notices, setNotices] = useState<NoticeRow[]>([]);
   const [open, setOpen] = useState(false);
@@ -54,9 +57,11 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
             {isBn ? 'PUBLIC নোটিশ সরাসরি মেইন ওয়েবসাইটে (SEO) প্রদর্শিত হয়।' : 'PUBLIC notices publish live on the /en & /bn homepage.'}
           </p>
         </div>
-        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
-          <Plus className="h-4 w-4" /> {isBn ? 'নতুন নোটিশ' : 'Publish Notice'}
-        </button>
+        {canManage && (
+          <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+            <Plus className="h-4 w-4" /> {isBn ? 'নতুন নোটিশ' : 'Publish Notice'}
+          </button>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -67,7 +72,9 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
                 <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-brand-800 dark:bg-brand-950 dark:text-brand-300">{n.audience}</span>
                 {n.isPinned && <span className="rounded-full bg-gold-400/20 px-2.5 py-0.5 text-gold-600">Pinned</span>}
               </div>
-              <button type="button" onClick={async () => { await apiFetch(`/erp/notices/${n.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+              {canManage && (
+                <button type="button" onClick={async () => { await apiFetch(`/erp/notices/${n.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+              )}
             </div>
             <h3 className="mt-3 text-base font-extrabold">{isBn ? n.titleBn : n.titleEn}</h3>
             <p className="mt-1 text-sm text-muted">{isBn ? n.bodyBn : n.bodyEn}</p>

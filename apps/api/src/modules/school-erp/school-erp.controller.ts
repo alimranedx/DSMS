@@ -31,6 +31,7 @@ export class SchoolErpController {
   constructor(private readonly service: SchoolErpService) {}
 
   @Get('dashboard/summary')
+  @RequirePermission(PERMISSIONS.DASHBOARD_EXECUTIVE_VIEW)
   getDashboardSummary() {
     return this.service.getDashboardSummary();
   }
@@ -48,10 +49,10 @@ export class SchoolErpController {
     return this.service.getStudentOverview(user);
   }
 
-  // Academics
+  // Academics (sections scoped to caller's allowed sections!)
   @Get('academics')
-  getAcademics() {
-    return this.service.getAcademics();
+  getAcademics(@CurrentUser() user: RequestUser) {
+    return this.service.getAcademics(user);
   }
 
   @Post('sections')
