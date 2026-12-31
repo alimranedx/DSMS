@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -210,6 +211,9 @@ export class RbacService {
       include: { rolePermissions: { include: { permission: true } } },
     });
     if (!role) throw new NotFoundException('Role not found');
+    if (role.code === 'SUPER_ADMIN') {
+      throw new ForbiddenException('SUPER_ADMIN / Owner permissions are permanently locked and cannot be modified');
+    }
 
     const beforeCodes = role.rolePermissions.map((rp) => rp.permission.code);
     const perms = await this.prisma.permission.findMany({

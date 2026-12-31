@@ -1,0 +1,128 @@
+'use client';
+
+import { useEffect, useState, use } from 'react';
+import { Landmark, Plus, Trash2, X } from 'lucide-react';
+import type { Locale } from '@ais/shared';
+import { apiFetch } from '@/lib/api';
+
+interface CashbookData {
+  summary: { totalIncome: number; totalExpense: number; netBalance: number };
+  entries: Array<{
+    id: string;
+    type: 'INCOME' | 'EXPENSE';
+    category: string;
+    title: string;
+    amount: number;
+    method: string;
+    entryDate: string;
+  }>;
+}
+
+export default function AccountsPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale: raw } = use(params);
+  const locale: Locale = raw === 'bn' ? 'bn' : 'en';
+  const isBn = locale === 'bn';
+
+  const [data, setData] = useState<CashbookData>({ summary: { totalIncome: 0, totalExpense: 0, netBalance: 0 }, entries: [] });
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ type: 'EXPENSE', category: 'Utilities', title: '', amount: 0, method: 'CASH', entryDate: new Date().toISOString().slice(0, 10) });
+
+  const load = () => {
+    apiFetch<CashbookData>('/erp/accounts/cashbook').then(setData).catch(() => {});
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiFetch('/erp/accounts/cashbook', { method: 'POST', body: JSON.stringify(form) });
+    setOpen(false);
+    setForm((p) => ({ ...p, title: '', amount: 0 }));
+    load();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold">
+            <Landmark className="h-6 w-6 text-brand-600" />
+            {isBn ? 'আয়-ব্যয় ক্যাশবুক' : 'Accounts Cashbook'}
+          </h1>
+          <p className="text-xs text-muted sm:text-sm">
+            {isBn ? 'ফি আদায় অটোমেটিক আয় হিসেবে যুক্ত হয়; সকল ব্যয় এখানে রেকর্ড করুন।' : 'Track school income, salaries, rent, utilities, van fuel & net balance.'}
+          </p>
+        </div>
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <Plus className="h-4 w-4" /> {isBn ? 'নতুন এন্ট্রি' : 'Add Entry'}
+        </button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border surface p-5 shadow-card">
+          <div className="text-xs font-semibold text-muted">{isBn ? 'মোট আয়' : 'Total Income'}</div>
+          <div className="mt-1 text-2xl font-extrabold text-brand-700 dark:text-brand-300">৳ {data.summary.totalIncome.toLocaleString()}</div>
+        </div>
+        <div className="rounded-2xl border surface p-5 shadow-card">
+          <div className="text-xs font-semibold text-muted">{isBn ? 'মোট ব্যয়' : 'Total Expense'}</div>
+          <div className="mt-1 text-2xl font-extrabold text-rose-600 dark:text-rose-400">৳ {data.summary.totalExpense.toLocaleString()}</div>
+        </div>
+        <div className="rounded-2xl bg-brand-900 p-5 text-white shadow-card">
+          <div className="text-xs font-semibold text-emerald-200">{isBn ? 'নিট ব্যালেন্স' : 'Net Cash Balance'}</div>
+          <div className="mt-1 text-2xl font-extrabold">৳ {data.summary.netBalance.toLocaleString()}</div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border surface shadow-card">
+        <table className="w-full text-left text-xs sm:text-sm">
+          <thead className="surface-muted text-[11px] uppercase tracking-wider text-muted">
+            <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Title</th><th className="px-4 py-3">Method</th><th className="px-4 py-3 text-right">Amount</th><th className="px-4 py-3 text-right" /></tr>
+          </thead>
+          <tbody className="divide-y dark:divide-slate-800">
+            {data.entries.map((e) => (
+              <tr key={e.id}>
+                <td className="px-4 py-3 font-mono text-xs">{e.entryDate.slice(0, 10)}</td>
+                <td className="px-4 py-3">
+                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${e.type === 'INCOME' ? 'bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'}`}>
+                    {e.type}
+                  </span>
+                </td>
+                <td className="px-4 py-3"><div className="font-bold">{e.title}</div><div className="text-[11px] text-muted">{e.category}</div></td>
+                <td className="px-4 py-3 text-xs">{e.method}</td>
+                <td className={`px-4 py-3 text-right font-extrabold ${e.type === 'INCOME' ? 'text-brand-700' : 'text-rose-600'}`}>৳ {e.amount.toLocaleString()}</td>
+                <td className="px-4 py-3 text-right">
+                  <button type="button" onClick={async () => { await apiFetch(`/erp/accounts/cashbook/${e.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">New Cashbook Entry</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div className="grid grid-cols-2 gap-2">
+              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm">
+                <option value="EXPENSE">EXPENSE</option><option value="INCOME">INCOME</option>
+              </select>
+              <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm">
+                <option value="CASH">Cash</option><option value="BANK">Bank</option><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option>
+              </select>
+            </div>
+            <input required placeholder="Category (Salary, Rent, Utilities, Van Fuel...)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <input required placeholder="Description / Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <div className="grid grid-cols-2 gap-2">
+              <input type="number" required min={1} placeholder="Amount" value={form.amount} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} className="rounded-xl border surface px-3 py-2 text-sm" />
+              <input type="date" required value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Save Entry</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

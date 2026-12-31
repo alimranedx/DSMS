@@ -1,15 +1,17 @@
 # DSMS — Advance International School Management System
 
-A full-stack, 100% TypeScript, API-first school management platform built for **Advance International School** (Bangladesh).
+A full-stack, 100% TypeScript, API-first **School Management ERP** + **Editorial SEO Public Website** built for **Advance International School** (Bangladesh).
 
 - **Academic Scope:** `Play`, `Nursery`, `KG`, `Class 1` to `Class 5` (8 configurable levels)
-- **Versions:** Bangla Version & English Version (separate sections & NCTB-aligned curriculum)
+- **Versions:** Bangla Version & English Version (separate sections, fees & NCTB-aligned curriculum)
 - **Weekend:** Friday–Saturday (configurable per campus in DB)
-- **Database:** MySQL 8 (`InnoDB`, `utf8mb4_unicode_ci` for Bangla Unicode, `DECIMAL` for currency)
-- **SEO Public Website:** Next.js App Router `(public)` route group (SSR/SSG, Open Graph, `hreflang`, `sitemap.xml`, `robots.txt`, `School` JSON-LD)
-- **Dynamic RBAC & Portals:** 5-layer RBAC (Multi-Role + Atomic Permissions + Overrides + Data Scopes + DB-driven Menu/Submenu tree)
+- **Database:** MySQL 8 (`InnoDB`, `utf8mb4_unicode_ci` for Bangla Unicode, `DECIMAL(12,2)` for currency, `VARCHAR(36)` IDs/FKs)
+- **SEO Public Website:** Editorial Next.js App Router `(public)` site (`Playfair Display` + `Plus Jakarta Sans` + `Hind Siliguri`), custom classroom & principal photography, interactive Pathway/Version tabs, Campus Life bento gallery, live public notices, Open Graph, `hreflang`, `sitemap.xml`, `robots.txt`, and `School` JSON-LD
+- **Dynamic Admissions & Fees CMS:** Live interactive Version + Class Fee Calculator on `/admission` (Admission Fee, Session Charge, Monthly Tuition, Books, Notebooks/*Khata*, Uniform/ID, Exam Fee, Class Party, Study Tour, School Van, Daycare) + **Facilities at a Glance** + extendable custom info sections — editable live from `/portal/admin/admissions`
+- **Core ERP Modules (Live MySQL):** Academics Setup, Student Admission (auto ID + printable **Claim Code**), Daily Attendance roll call, Digital Diary / Homework, Notice Board CMS, Fees & Money Receipts (Cash/bKash/Nagad/Rocket/Bank + **auto Cashbook Income posting** + **auditable Void/Reversal**), Accounts Cashbook (Income/Expense), Exams & **BD GPA 5.0** Results (Written/Oral/CT, Publish Lock, Report Cards), Staff / HR Directory, Authorized Pickup & **Gate Pass Verification**
+- **5-Layer Dynamic RBAC & Security:** 13 built-in roles, 69+ atomic permissions, locked `SUPER_ADMIN` / Owner (both UI & API `403`), **record-level `ScopeService`** (`ALL`, `CAMPUS`, `VERSION`, `SHIFT`, `ASSIGNED_SECTIONS`, `LINKED_CHILDREN`, `SELF`), strict **Zod validation** on every endpoint, global exception filter, API rate limiting, and immutable **Audit Logs**
 - **Auth Rules:** All non-admin users can register and log in using **Email OR Phone**. Admin accounts cannot self-register.
-- **UI/UX:** Fully mobile-responsive, **Light & Dark theme**, **English & বাংলা** language support
+- **UI/UX:** Fully mobile-responsive, **Light & Dark theme**, **English & বাংলা** language support (including Bangla numerals on `/bn`)
 - **Mobile Ready:** Single NestJS REST + OpenAPI/Swagger backend ready for **React Native (Expo)** later
 
 ---
@@ -21,14 +23,18 @@ DSMS/
 ├── packages/shared/       # Shared Zod schemas, RBAC constants, TS types, EN/BN i18n
 ├── apps/api/              # NestJS backend + Prisma (MySQL 8) + OpenAPI/Swagger
 │   ├── prisma/
-│   │   ├── schema.prisma  # Academic, RBAC, Menus, Auth, Students, Guardians, Notices
-│   │   └── seed.ts        # Idempotent seed (13 roles, 67 permissions, demo accounts)
-│   └── src/modules/       # auth, rbac, student-portal, public, audit, health, prisma
+│   │   ├── schema.prisma  # Academics, RBAC, Admissions CMS, ERP, Fees, Exams, AuditLog
+│   │   └── seed.ts        # Idempotent seed (roles, permissions, BD sample ERP data)
+│   └── src/
+│       ├── common/        # Guards, decorators, Zod pipe, AllExceptionsFilter, rate limiter
+│       └── modules/       # auth, rbac (+ ScopeService), admissions-cms, school-erp,
+│                          # student-portal, public, audit, health, prisma
 ├── apps/web/              # Next.js 15 App Router
+│   ├── public/images/     # Custom editorial school photography
 │   └── src/app/[locale]/
-│       ├── (public)/      # SEO-indexed public school website (/en, /bn, /admission, /contact)
-│       ├── (auth)/        # Login (Email/Phone + Student PIN) & Parent Register
-│       └── (portal)/      # Authenticated dashboards (noindex, nofollow)
+│       ├── (public)/      # Editorial SEO website (/en, /bn, /admission, /contact)
+│       ├── (auth)/        # Login (Email/Phone + Student PIN) & Register (Claim/Child/General)
+│       └── (portal)/      # Authenticated ERP workspaces (noindex, nofollow)
 ├── .env.example
 ├── package.json           # npm workspaces
 └── README.md
@@ -52,7 +58,7 @@ cd DSMS
 ```
 
 ### 2. Start MySQL 8 & create the `utf8mb4` database
-Make sure MySQL 8 is running on port `3306` (in **Laragon**, click **Start All**). Then create the database with `utf8mb4` so Bangla Unicode stores properly:
+Start MySQL 8 on port `3306` (in **Laragon**, click **Start All**), then create the database with `utf8mb4`:
 
 ```sql
 CREATE DATABASE IF NOT EXISTS advance_international_school
@@ -60,14 +66,12 @@ CREATE DATABASE IF NOT EXISTS advance_international_school
   COLLATE utf8mb4_unicode_ci;
 ```
 
-*(If using Laragon CLI on Windows:)*
+*(Windows Laragon CLI shortcut:)*
 ```powershell
 & "C:\laragon\bin\mysql\mysql-8.0.30-winx64\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS advance_international_school CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 ```
 
 ### 3. Configure environment variables
-Copy the example env files:
-
 **PowerShell (Windows):**
 ```powershell
 Copy-Item "apps/api/.env.example" "apps/api/.env"
@@ -80,12 +84,12 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-Update `DATABASE_URL` in `apps/api/.env` if your MySQL user/password/port differs:
+Update `DATABASE_URL` in `apps/api/.env` if your MySQL credentials differ:
 ```env
 DATABASE_URL="mysql://root:@localhost:3306/advance_international_school?charset=utf8mb4"
 ```
 
-> **Security:** Replace `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` with strong random values before deploying to production. Never commit `.env` or `.env.local` files.
+> **Security:** Replace `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` with strong random values before production deployment. Never commit `.env` or `.env.local` files.
 
 ### 4. Install dependencies & build shared package
 ```bash
@@ -101,7 +105,7 @@ npm run db:seed
 ```
 
 ### 6. Start development servers
-Run these in **two separate terminals**:
+Run in **two separate terminals**:
 
 ```bash
 # Terminal 1 — NestJS API
@@ -109,7 +113,7 @@ npm run dev:api
 # Runs on http://localhost:4000/api/v1
 # Swagger / OpenAPI Docs: http://localhost:4000/api/v1/docs
 
-# Terminal 2 — Next.js Web (Public SEO Site + Private Portal)
+# Terminal 2 — Next.js Web (Editorial SEO Site + Full ERP Portal)
 npm run dev:web
 # English: http://localhost:3000/en
 # Bangla : http://localhost:3000/bn
@@ -121,38 +125,47 @@ npm run dev:web
 
 > ⚠️ **For local development & QA only.** Change or remove seeded passwords before deploying to production.
 
-| Role | Name | Email Login | Phone Login | Password / PIN | Default Workspace & Notes |
+| Role | Name | Email / ID | Phone | Password / PIN | Default Workspace |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Super Admin** | AIS Super Admin | `admin@ais.edu.bd` | `01700000001` | `Admin@1234` | `/en/portal/admin` — Full control (67 permissions), RBAC matrix, parent verification queue |
-| **Class Teacher** | Ms. Nusrat Jahan | `teacher@ais.edu.bd` | `01722000001` | `Teacher@1234` | `/en/portal/teacher` — Scoped to *Class 3 (Shapla, Bangla Version)* |
-| **Parent / Guardian** | Md. Karim Rahman | `parent@ais.edu.bd` | `01711000001` | `Parent@1234` | `/en/portal/parent` — Linked to 2 children (*Play EV* & *Class 3 BV*) + **Parent Control** panel |
-| **Student (Kids Portal)** | Tasnim Rahman | *(Student ID login)* | `AIS-2027-BV-301` | PIN: `1234` | `/en/portal/student` — Parent-controlled safe kids portal (switch to **Student (PIN)** tab on login page) |
+| **Super Admin / Owner** | AIS Super Admin | `admin@ais.edu.bd` | `01700000001` | `Admin@1234` | `/en/portal/admin` — Locked full access (all permissions) |
+| **Class Teacher** | Ms. Nusrat Jahan | `teacher@ais.edu.bd` | `01722000001` | `Teacher@1234` | `/en/portal/teacher` — Scoped to *Class 3 (Shapla, BV)* |
+| **Accountant** | Mr. Rafiqul Islam | `accountant@ais.edu.bd` | `01733000001` | `Account@1234` | `/en/portal/fees` — Invoices, receipts & cashbook |
+| **Parent / Guardian** | Md. Karim Rahman | `parent@ais.edu.bd` | `01711000001` | `Parent@1234` | `/en/portal/parent` — Live overview for 2 children + **Parent Control** |
+| **Student (Kids Portal)** | Tasnim Rahman | `AIS-2027-BV-301` | — | PIN: `1234` | `/en/portal/student` — Live parent-controlled kids portal (**Student (PIN)** tab) |
 
-### Extra Testing Data (Parent Self-Registration)
-- **Unused One-Time Admission Claim Code:** `AIS-DEMO-2027`
-  - Go to `/en/register` → **Claim Code** tab → register with **email OR phone** + `AIS-DEMO-2027` → instantly linked to *Ayaan Rahman (Play, English Version)*.
-- **Child Info Verification Request Test:**
-  - Go to `/en/register` → **Child Info** tab → try `Student ID: AIS-2027-EV-001`, `DOB: 2022-05-12`, `BRN last 4: 8901` → creates a `PENDING` request visible in Admin's **Parent Verification Queue** (`/en/portal/admin/parent-requests`).
-- **Disabled Kid Portal Example:**
-  - *Ayaan Rahman (`AIS-2027-EV-001`)* starts with Student Portal **disabled** by default. Log in as Parent → **Parent Control** (`/en/portal/parent/controls`) → toggle on & set a 4–6 digit PIN to test!
+### Extra Testing Codes
+- **Unused One-Time Admission Claim Code:** `AIS-DEMO-2027` → register on `/en/register` (**Claim Code** tab) to instantly link *Ayaan Rahman (Play, English Version)*.
+- **Authorized Pickup Verification Pass:** `AIS-PICKUP-DEMO-001` → verify on `/en/portal/gate` (valid pass for *Ayaan Rahman*).
+- **Child Info Verification Request Test:** On `/en/register` (**Child Info** tab), submit `AIS-2027-EV-001`, DOB `2022-05-12`, BRN last 4 `8901` → approve from `/en/portal/admin/parent-requests`.
 
 ---
 
-## Key URLs
+## Key Routes
 
 | Area | URL |
 | :--- | :--- |
-| Public SEO Site (EN) | `http://localhost:3000/en` |
-| Public SEO Site (BN) | `http://localhost:3000/bn` |
-| Admission Info | `http://localhost:3000/en/admission` |
-| Contact Page | `http://localhost:3000/en/contact` |
-| Login (Email/Phone + Student PIN) | `http://localhost:3000/en/login` |
-| Register (Claim Code / Child Info / General) | `http://localhost:3000/en/register` |
-| RBAC Roles & Permissions Matrix | `http://localhost:3000/en/portal/admin/roles` |
-| Parent Verification Queue | `http://localhost:3000/en/portal/admin/parent-requests` |
-| Parent Control Panel | `http://localhost:3000/en/portal/parent/controls` |
-| Sitemap / Robots | `http://localhost:3000/sitemap.xml` · `/robots.txt` |
-| API Health Check | `http://localhost:4000/api/v1/health` |
+| Editorial SEO Website (EN / BN) | `/en` · `/bn` |
+| Dynamic Admission Fees & Facilities | `/en/admission` · `/bn/admission` |
+| Contact Page | `/en/contact` · `/bn/contact` |
+| Login (Email/Phone + Student PIN) | `/en/login` |
+| Register (Claim Code / Child Info / General) | `/en/register` |
+| Admin Executive Dashboard (Live KPIs) | `/en/portal/admin` |
+| Academics Setup (Sections & Subjects) | `/en/portal/admin/academics` |
+| Students & New Admission (+ Claim Code) | `/en/portal/admin/students` |
+| Admissions, Fees & Facilities CMS | `/en/portal/admin/admissions` |
+| Parent Link Verification Queue | `/en/portal/admin/parent-requests` |
+| Roles & Permissions Matrix (`SUPER_ADMIN` locked) | `/en/portal/admin/roles` |
+| Security Audit Logs | `/en/portal/admin/audit-logs` |
+| Daily Attendance Roll Call | `/en/portal/attendance` |
+| Digital Diary / Homework | `/en/portal/diary` |
+| Exams & BD GPA 5.0 Results | `/en/portal/exams` |
+| Fees, Bulk Invoices, Receipts & Void/Reversal | `/en/portal/fees` |
+| Accounts Cashbook (Income/Expense) | `/en/portal/accounts` |
+| Notice Board CMS (Public SEO + Portal) | `/en/portal/notices` |
+| Staff & HR Directory | `/en/portal/hr` |
+| Gate Pickup QR Verification | `/en/portal/gate` |
+| Live Parent Dashboard & Controls | `/en/portal/parent` · `/en/portal/parent/controls` |
+| Live Student Kids Portal (Module-Gated) | `/en/portal/student` |
 | Swagger / OpenAPI Docs | `http://localhost:4000/api/v1/docs` |
 
 ---
@@ -167,24 +180,13 @@ npm run build            # Build all workspaces
 npm run typecheck        # Type-check all workspaces
 npm run db:generate      # Regenerate Prisma Client
 npm run db:push          # Push Prisma schema to MySQL 8
-npm run db:migrate       # Create/run versioned Prisma migrations (recommended for prod)
-npm run db:seed          # Run idempotent seed script (safe to re-run)
+npm run db:migrate       # Versioned Prisma migrations (recommended for production)
+npm run db:seed          # Run idempotent seed script
 ```
 
 ---
 
-## Troubleshooting
+## Next Roadmap (Batch 2 & Integrations)
 
-- **`ERROR 2003: Can't connect to MySQL server on 'localhost:3306'`:** Start MySQL in Laragon (`Start All`) or verify port `3306`.
-- **`Specified key was too long; max key length is 3072 bytes`:** Already solved in `schema.prisma` by sizing all `cuid()` IDs and foreign keys to `@db.VarChar(36)` for `utf8mb4`.
-- **Changes in `packages/shared` not showing up in API/Web:** Run `npm run build:shared` and restart `dev:api`.
-- **Permissions changed in Admin RBAC matrix:** Saving updates `users.permissionVersion` immediately, forcing affected sessions to refresh permissions/menus on their next call.
-
----
-
-## Further Development Roadmap
-
-1. **Phase 1 — Core Academic & Operations:** Full CRUD for Academic Years/Versions/Shifts/Classes/Sections/Subjects, Student Admission with auto-generated Student ID + printable Claim Code, Staff Directory, Daily Attendance roll call, Digital Diary / Homework, Notice Board CMS.
-2. **Phase 2 — Fees & Accounts:** Class + Version fee matrix, sibling/merit waivers, automated monthly billing, cash / manual bKash-Nagad TxID collection, thermal 80mm & A4 dual-copy Bangla/English receipts (Playwright HTML→PDF with `Hind Siliguri`), defaulters & cashbook.
-3. **Phase 3 — Exams, Results & HR/Payroll:** Play–KG competency rubrics + Class 1–5 GPA 5.0 term exams, marks entry, tabulation & report card PDFs, admit cards, annual promotion wizard, staff leave & payroll (incl. Eid bonus).
-4. **Phase 4 — Mobile App & Integrations:** React Native (**Expo**) mobile app reusing `@ais/shared` & NestJS OpenAPI, push notifications (FCM), QR pickup verification, SMS gateway adapter, and online payment gateway (SSLCommerz / bKash Merchant API).
+- **Batch 2 (ERP Feature Expansion):** Online Admission Inquiry Form → CRM, Public Result Lookup (`/results`), Class Routine / Timetable builder, server-side Bangla PDF generator (Playwright: QR Receipts, PVC ID Cards, Admit Cards, A3 Tabulation Sheets, Report Cards, TC), Play–KG rubric grading, Annual Student Promotion Wizard, Bulk Excel/CSV import/export, Bangladesh Holiday Calendar, HR Leave & Payroll (with Eid Bonus).
+- **Batch 3 (Integrations & Mobile):** React Native (**Expo**) mobile app reusing `@ais/shared` & OpenAPI, FCM push notifications, SMS gateway adapter (absent/due/result alerts), online payments (SSLCommerz / bKash / Nagad), ZKTeco biometric sync, automated encrypted daily `mysqldump` backups & CI/CD.

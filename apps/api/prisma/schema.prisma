@@ -73,6 +73,67 @@ enum NoticeAudience {
   STAFF
 }
 
+enum AdmissionFeeCategory {
+  ADMISSION
+  SESSION
+  MONTHLY_TUITION
+  BOOKS_STATIONERY
+  UNIFORM_ID
+  EXAM_FEE
+  OPTIONAL_SERVICE
+  OTHER
+}
+
+enum BillingCycle {
+  ONE_TIME
+  YEARLY
+  MONTHLY
+  PER_TERM
+  OPTIONAL
+}
+
+enum FacilityCategory {
+  EVENTS
+  CO_CURRICULAR
+  ACADEMIC
+  SAFETY
+  CARE
+}
+
+enum InfoSectionType {
+  DOCUMENT
+  SCHOLARSHIP_DISCOUNT
+  NOTE
+  ADDITIONAL_INFO
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  BKASH
+  NAGAD
+  ROCKET
+  BANK
+}
+
+enum CashbookType {
+  INCOME
+  EXPENSE
+}
+
 // ============================================================
 // 1. SCHOOL & CAMPUS SETTINGS (Multi-branch ready)
 // ============================================================
@@ -96,8 +157,14 @@ model Campus {
   academicYears AcademicYear[]
   sections      Section[]
   users         User[]
-  students      Student[]
-  notices       Notice[]
+  students              Student[]
+  notices               Notice[]
+  admissionFeeItems     AdmissionFeeItem[]
+  schoolFacilities      SchoolFacility[]
+  admissionInfoSections AdmissionInfoSection[]
+  feeInvoices           FeeInvoice[]
+  cashbookEntries       CashbookEntry[]
+  exams                 Exam[]
 
   @@map("campuses")
 }
@@ -120,6 +187,7 @@ model AcademicYear {
   campus             Campus              @relation(fields: [campusId], references: [id])
   enrollments        StudentEnrollment[]
   teacherAssignments TeacherAssignment[]
+  exams              Exam[]
 
   @@unique([campusId, year])
   @@map("academic_years")
@@ -166,9 +234,10 @@ model ClassLevel {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 
-  sections      Section[]
-  classSubjects ClassSubject[]
-  enrollments   StudentEnrollment[]
+  sections          Section[]
+  classSubjects     ClassSubject[]
+  enrollments       StudentEnrollment[]
+  admissionFeeItems AdmissionFeeItem[]
 
   @@map("class_levels")
 }
@@ -191,6 +260,9 @@ model Section {
   classLevel         ClassLevel          @relation(fields: [classLevelId], references: [id])
   enrollments        StudentEnrollment[]
   teacherAssignments TeacherAssignment[]
+  attendanceRecords  StudentAttendance[]
+  homeworkItems      Homework[]
+  examMarks          ExamMark[]
 
   @@unique([campusId, versionId, shiftId, classLevelId, name])
   @@map("sections")
@@ -208,6 +280,8 @@ model Subject {
 
   classSubjects      ClassSubject[]
   teacherAssignments TeacherAssignment[]
+  homeworkItems      Homework[]
+  examMarks          ExamMark[]
 
   @@map("subjects")
 }
@@ -279,6 +353,10 @@ model User {
   reviewedLinks       ParentLinkRequest[]      @relation("LinkReviewer")
   createdClaimCodes   ParentClaimCode[]        @relation("ClaimCodeCreator")
   publishedNotices    Notice[]                 @relation("NoticeAuthor")
+  markedAttendances   StudentAttendance[]      @relation("AttendanceMarker")
+  postedHomeworks     Homework[]               @relation("HomeworkAuthor")
+  collectedPayments   FeePayment[]             @relation("PaymentCollector")
+  cashbookRecorded    CashbookEntry[]          @relation("CashbookActor")
 
   @@map("users")
 }
@@ -465,6 +543,9 @@ model Student {
   linkRequests      ParentLinkRequest[]
   portalControl     StudentPortalControl?
   authorizedPickups AuthorizedPickup[]
+  attendanceRecords StudentAttendance[]
+  feeInvoices       FeeInvoice[]
+  examMarks         ExamMark[]
 
   @@index([studentCode])
   @@index([brn])
@@ -638,4 +719,240 @@ model Notice {
 
   @@index([audience, isPublished, publishedAt])
   @@map("notices")
+}
+
+// ============================================================
+// 6. DYNAMIC ADMISSIONS, FEES & FACILITIES CMS
+// ============================================================
+
+model AdmissionFeeItem {
+  id           String               @id @default(cuid()) @db.VarChar(36)
+  campusId     String               @db.VarChar(36)
+  versionCode  String               @default("ALL") @db.VarChar(20) // ALL | BANGLA | ENGLISH
+  classLevelId String?              @db.VarChar(36) // null = applies to all classes
+  category     AdmissionFeeCategory
+  labelEn      String               @db.VarChar(140)
+  labelBn      String               @db.VarChar(140)
+  amount       Decimal              @db.Decimal(12, 2)
+  billingCycle BillingCycle
+  noteEn       String?              @db.VarChar(300)
+  noteBn       String?              @db.VarChar(300)
+  sortOrder    Int                  @default(0)
+  isActive     Boolean              @default(true)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  campus     Campus      @relation(fields: [campusId], references: [id])
+  classLevel ClassLevel? @relation(fields: [classLevelId], references: [id], onDelete: SetNull)
+
+  @@index([campusId, versionCode, category, sortOrder])
+  @@map("admission_fee_items")
+}
+
+model SchoolFacility {
+  id            String           @id @default(cuid()) @db.VarChar(36)
+  campusId      String           @db.VarChar(36)
+  category      FacilityCategory
+  icon          String           @default("Sparkles") @db.VarChar(40)
+  titleEn       String           @db.VarChar(120)
+  titleBn       String           @db.VarChar(120)
+  descriptionEn String           @db.VarChar(400)
+  descriptionBn String           @db.VarChar(400)
+  sortOrder     Int              @default(0)
+  isFeatured    Boolean          @default(false)
+  isActive      Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  campus Campus @relation(fields: [campusId], references: [id])
+
+  @@index([campusId, category, sortOrder])
+  @@map("school_facilities")
+}
+
+model AdmissionInfoSection {
+  id          String          @id @default(cuid()) @db.VarChar(36)
+  campusId    String          @db.VarChar(36)
+  sectionType InfoSectionType
+  titleEn     String          @db.VarChar(160)
+  titleBn     String          @db.VarChar(160)
+  bodyEn      String          @db.Text
+  bodyBn      String          @db.Text
+  sortOrder   Int             @default(0)
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  campus Campus @relation(fields: [campusId], references: [id])
+
+  @@index([campusId, sectionType, sortOrder])
+  @@map("admission_info_sections")
+}
+
+// ============================================================
+// 7. ATTENDANCE, DIGITAL DIARY / HOMEWORK
+// ============================================================
+
+model StudentAttendance {
+  id         String           @id @default(cuid()) @db.VarChar(36)
+  studentId  String           @db.VarChar(36)
+  sectionId  String           @db.VarChar(36)
+  date       DateTime         @db.Date
+  status     AttendanceStatus @default(PRESENT)
+  remark     String?          @db.VarChar(200)
+  markedById String?          @db.VarChar(36)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  student  Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  section  Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  markedBy User?   @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
+
+  @@unique([studentId, date])
+  @@index([sectionId, date])
+  @@map("student_attendances")
+}
+
+model Homework {
+  id        String    @id @default(cuid()) @db.VarChar(36)
+  sectionId String    @db.VarChar(36)
+  subjectId String?   @db.VarChar(36)
+  authorId  String?   @db.VarChar(36)
+  titleEn   String    @db.VarChar(180)
+  titleBn   String    @db.VarChar(180)
+  bodyEn    String    @db.Text
+  bodyBn    String    @db.Text
+  dueDate   DateTime? @db.Date
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  section Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  author  User?    @relation("HomeworkAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([sectionId, createdAt])
+  @@map("homeworks")
+}
+
+// ============================================================
+// 8. FEES, INVOICING, RECEIPTS & ACCOUNTS CASHBOOK
+// ============================================================
+
+model FeeInvoice {
+  id            String        @id @default(cuid()) @db.VarChar(36)
+  campusId      String        @db.VarChar(36)
+  studentId     String        @db.VarChar(36)
+  invoiceNo     String        @unique @db.VarChar(50)
+  title         String        @db.VarChar(160)
+  billingPeriod String        @db.VarChar(20)
+  amountDue     Decimal       @db.Decimal(12, 2)
+  discount      Decimal       @default(0.00) @db.Decimal(12, 2)
+  amountPaid    Decimal       @default(0.00) @db.Decimal(12, 2)
+  status        InvoiceStatus @default(UNPAID)
+  dueDate       DateTime?     @db.Date
+  note          String?       @db.VarChar(255)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  campus   Campus       @relation(fields: [campusId], references: [id])
+  student  Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  payments FeePayment[]
+
+  @@unique([studentId, billingPeriod, title])
+  @@index([status, billingPeriod])
+  @@map("fee_invoices")
+}
+
+model FeePayment {
+  id            String        @id @default(cuid()) @db.VarChar(36)
+  invoiceId     String        @db.VarChar(36)
+  receiptNo     String        @unique @db.VarChar(50)
+  amount        Decimal       @db.Decimal(12, 2)
+  method        PaymentMethod @default(CASH)
+  txReference   String?       @db.VarChar(100)
+  note          String?       @db.VarChar(255)
+  collectedById String?       @db.VarChar(36)
+  paidAt        DateTime      @default(now())
+  voidedAt      DateTime?
+  voidReason    String?       @db.VarChar(255)
+  voidedById    String?       @db.VarChar(36)
+
+  invoice     FeeInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  collectedBy User?      @relation("PaymentCollector", fields: [collectedById], references: [id], onDelete: SetNull)
+
+  @@index([paidAt])
+  @@index([voidedAt])
+  @@map("fee_payments")
+}
+
+model CashbookEntry {
+  id           String        @id @default(cuid()) @db.VarChar(36)
+  campusId     String        @db.VarChar(36)
+  type         CashbookType
+  category     String        @db.VarChar(80)
+  title        String        @db.VarChar(180)
+  amount       Decimal       @db.Decimal(12, 2)
+  method       PaymentMethod @default(CASH)
+  entryDate    DateTime      @db.Date
+  note         String?       @db.VarChar(255)
+  recordedById String?       @db.VarChar(36)
+  createdAt    DateTime      @default(now())
+
+  campus     Campus @relation(fields: [campusId], references: [id])
+  recordedBy User?  @relation("CashbookActor", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([type, entryDate])
+  @@map("cashbook_entries")
+}
+
+// ============================================================
+// 9. EXAMS, MARKS & BANGLADESH GPA 5.0 RESULTS
+// ============================================================
+
+model Exam {
+  id             String    @id @default(cuid()) @db.VarChar(36)
+  campusId       String    @db.VarChar(36)
+  academicYearId String    @db.VarChar(36)
+  nameEn         String    @db.VarChar(120)
+  nameBn         String    @db.VarChar(120)
+  termCode       String    @db.VarChar(40)
+  startDate      DateTime? @db.Date
+  endDate        DateTime? @db.Date
+  isPublished    Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  campus       Campus       @relation(fields: [campusId], references: [id])
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
+  marks        ExamMark[]
+
+  @@index([academicYearId, isPublished])
+  @@map("exams")
+}
+
+model ExamMark {
+  id           String   @id @default(cuid()) @db.VarChar(36)
+  examId       String   @db.VarChar(36)
+  studentId    String   @db.VarChar(36)
+  sectionId    String   @db.VarChar(36)
+  subjectId    String   @db.VarChar(36)
+  writtenMarks Decimal  @default(0.00) @db.Decimal(6, 2)
+  oralMarks    Decimal  @default(0.00) @db.Decimal(6, 2)
+  ctMarks      Decimal  @default(0.00) @db.Decimal(6, 2)
+  totalMarks   Decimal  @db.Decimal(6, 2)
+  fullMarks    Decimal  @default(100.00) @db.Decimal(6, 2)
+  grade        String   @db.VarChar(5)
+  gpa          Decimal  @db.Decimal(3, 2)
+  remark       String?  @db.VarChar(150)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, studentId, subjectId])
+  @@index([examId, sectionId])
+  @@map("exam_marks")
 }

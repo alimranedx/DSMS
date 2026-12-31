@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, use } from 'react';
-import { Check, Loader2, Save, Shield } from 'lucide-react';
+import { Check, Loader2, Lock, Save, Shield } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -53,6 +53,8 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
   }, []);
 
   const selectedRole = roles.find((r) => r.id === selectedRoleId);
+  const isSuperAdminRole = selectedRole?.code === 'SUPER_ADMIN';
+  const isEditable = canManage && !isSuperAdminRole;
 
   const grouped = useMemo(() => {
     const map = new Map<string, PermissionRow[]>();
@@ -66,12 +68,17 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
 
   const handleSelectRole = (role: RoleRow) => {
     setSelectedRoleId(role.id);
-    setChecked(new Set(role.rolePermissions.map((rp) => rp.permission.code)));
+    if (role.code === 'SUPER_ADMIN') {
+      setChecked(new Set(permissions.map((p) => p.code)));
+    } else {
+      setChecked(new Set(role.rolePermissions.map((rp) => rp.permission.code)));
+    }
     setSavedNotice(false);
+    setError('');
   };
 
   const togglePerm = (code: string) => {
-    if (!canManage) return;
+    if (!isEditable) return;
     setChecked((prev) => {
       const next = new Set(prev);
       if (next.has(code)) next.delete(code);
@@ -82,7 +89,7 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
   };
 
   const handleSave = async () => {
-    if (!selectedRole) return;
+    if (!selectedRole || isSuperAdminRole) return;
     setSaving(true);
     setError('');
     try {
@@ -114,7 +121,7 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
           </p>
         </div>
 
-        {canManage && selectedRole && (
+        {isEditable && selectedRole && (
           <button
             type="button"
             onClick={handleSave}
@@ -125,7 +132,24 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
             {isBn ? 'পরিবর্তন সেভ করুন' : 'Save Permissions'}
           </button>
         )}
+        {isSuperAdminRole && (
+          <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            <Lock className="h-3.5 w-3.5" />
+            {isBn ? 'লকড (সর্বোচ্চ ক্ষমতা)' : 'Locked · Full Access'}
+          </span>
+        )}
       </div>
+
+      {isSuperAdminRole && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>
+            {isBn
+              ? 'সুপার অ্যাডমিন / মালিক একটি সুরক্ষিত সিস্টেম রোল। এর সকল পারমিশন স্থায়ীভাবে সক্রিয় (Checked) এবং পরিবর্তন করা যাবে না।'
+              : 'Super Admin / Owner is a protected system role. All permissions are permanently checked and cannot be edited.'}
+          </span>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
@@ -154,11 +178,16 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
               }`}
             >
               <div>
-                <div className="text-sm font-bold">{isBn ? role.nameBn : role.nameEn}</div>
+                <div className="flex items-center gap-1.5 text-sm font-bold">
+                  {isBn ? role.nameBn : role.nameEn}
+                  {role.code === 'SUPER_ADMIN' && (
+                    <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  )}
+                </div>
                 <div className="font-mono text-[11px] text-muted">{role.code}</div>
               </div>
               <span className="rounded-full surface-muted px-2.5 py-0.5 text-[11px] font-bold">
-                {role.rolePermissions.length}
+                {role.code === 'SUPER_ADMIN' ? permissions.length : role.rolePermissions.length}
               </span>
             </button>
           ))}
@@ -173,11 +202,13 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
               </h2>
               <div className="grid gap-2 sm:grid-cols-2">
                 {perms.map((p) => {
-                  const isOn = checked.has(p.code);
+                  const isOn = isSuperAdminRole || checked.has(p.code);
                   return (
                     <label
                       key={p.id}
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs transition ${
+                      className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-xs transition ${
+                        isEditable ? 'cursor-pointer' : 'cursor-not-allowed'
+                      } ${
                         isOn
                           ? 'border-brand-500/60 bg-brand-50/60 dark:bg-brand-950/30'
                           : 'surface-muted opacity-80'
@@ -186,9 +217,9 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
                       <input
                         type="checkbox"
                         checked={isOn}
-                        disabled={!canManage}
+                        disabled={!isEditable}
                         onChange={() => togglePerm(p.code)}
-                        className="h-4 w-4 accent-brand-600"
+                        className="h-4 w-4 accent-brand-600 disabled:cursor-not-allowed disabled:opacity-75"
                       />
                       <span className="font-mono">{p.code}</span>
                     </label>

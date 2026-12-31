@@ -143,6 +143,8 @@ const ROLE_PERMISSION_MAP: Record<string, string[]> = {
     PERMISSIONS.COMMS_LEAVE_APPROVE,
     PERMISSIONS.CMS_WEBSITE_MANAGE,
     PERMISSIONS.CMS_INQUIRY_MANAGE,
+    PERMISSIONS.CMS_ADMISSION_VIEW,
+    PERMISSIONS.CMS_ADMISSION_MANAGE,
     PERMISSIONS.AUDIT_LOG_VIEW,
   ],
   [ROLE_CODES.VERSION_COORDINATOR]: [
@@ -189,6 +191,8 @@ const ROLE_PERMISSION_MAP: Record<string, string[]> = {
     PERMISSIONS.PARENTS_LINK_REQUEST_APPROVE,
     PERMISSIONS.COMMS_NOTICE_VIEW,
     PERMISSIONS.CMS_INQUIRY_MANAGE,
+    PERMISSIONS.CMS_ADMISSION_VIEW,
+    PERMISSIONS.CMS_ADMISSION_MANAGE,
     PERMISSIONS.HR_SELF_VIEW,
   ],
   [ROLE_CODES.EXAM_CONTROLLER]: [
@@ -586,6 +590,128 @@ async function main() {
     requiredPermission: PERMISSIONS.RBAC_ROLE_VIEW,
   });
 
+  await upsertMenu({
+    code: 'SUB_AUDIT_LOGS',
+    parentId: grpSecurity.id,
+    labelEn: 'Audit Logs',
+    labelBn: 'অডিট লগ',
+    route: '/portal/admin/audit-logs',
+    icon: 'ClipboardList',
+    sortOrder: 92,
+    requiredPermission: PERMISSIONS.AUDIT_LOG_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'GATE_VERIFY',
+    labelEn: 'Gate Pickup Verify',
+    labelBn: 'গেট পিকআপ যাচাই',
+    route: '/portal/gate',
+    icon: 'ShieldCheck',
+    sortOrder: 55,
+    requiredPermission: PERMISSIONS.STUDENTS_PICKUP_VERIFY,
+  });
+
+  await upsertMenu({
+    code: 'CMS_ADMISSIONS',
+    labelEn: 'Admissions & Fees CMS',
+    labelBn: 'ভর্তি ও ফি পরিচালনা',
+    route: '/portal/admin/admissions',
+    icon: 'ClipboardList',
+    sortOrder: 15,
+    requiredPermission: PERMISSIONS.CMS_ADMISSION_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'ERP_ACADEMICS',
+    labelEn: 'Academics Setup',
+    labelBn: 'একাডেমিক সেটআপ',
+    route: '/portal/admin/academics',
+    icon: 'BookOpen',
+    sortOrder: 6,
+    requiredPermission: PERMISSIONS.ACADEMIC_STRUCTURE_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'ERP_STUDENTS',
+    parentId: grpStudents.id,
+    labelEn: 'Student Directory & Admit',
+    labelBn: 'শিক্ষার্থী ও ভর্তি',
+    route: '/portal/admin/students',
+    icon: 'Users',
+    sortOrder: 10,
+    requiredPermission: PERMISSIONS.STUDENTS_PROFILE_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'ERP_ATTENDANCE',
+    labelEn: 'Daily Attendance',
+    labelBn: 'দৈনিক হাজিরা',
+    route: '/portal/attendance',
+    icon: 'CalendarCheck',
+    sortOrder: 20,
+    requiredPermission: PERMISSIONS.ATTENDANCE_STUDENT_MARK,
+  });
+
+  await upsertMenu({
+    code: 'ERP_DIARY',
+    labelEn: 'Digital Diary / Homework',
+    labelBn: 'ডিজিটাল ডায়েরি',
+    route: '/portal/diary',
+    icon: 'NotebookPen',
+    sortOrder: 25,
+    requiredPermission: PERMISSIONS.DIARY_HOMEWORK_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'ERP_EXAMS',
+    labelEn: 'Exams & GPA Results',
+    labelBn: 'পরীক্ষা ও রেজাল্ট',
+    route: '/portal/exams',
+    icon: 'Award',
+    sortOrder: 30,
+    requiredPermission: PERMISSIONS.EXAMS_SETUP_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'ERP_FEES',
+    labelEn: 'Fees & Receipts',
+    labelBn: 'ফি ও মানি রসিদ',
+    route: '/portal/fees',
+    icon: 'Wallet',
+    sortOrder: 40,
+    requiredPermission: PERMISSIONS.FEES_INVOICE_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'ERP_ACCOUNTS',
+    labelEn: 'Accounts Cashbook',
+    labelBn: 'আয়-ব্যয় ক্যাশবুক',
+    route: '/portal/accounts',
+    icon: 'Landmark',
+    sortOrder: 45,
+    requiredPermission: PERMISSIONS.ACCOUNTS_LEDGER_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'ERP_NOTICES',
+    labelEn: 'Notice Board CMS',
+    labelBn: 'নোটিশ বোর্ড',
+    route: '/portal/notices',
+    icon: 'Bell',
+    sortOrder: 50,
+    requiredPermission: PERMISSIONS.COMMS_NOTICE_MANAGE,
+  });
+
+  await upsertMenu({
+    code: 'ERP_HR',
+    labelEn: 'Staff & HR Directory',
+    labelBn: 'শিক্ষক ও স্টাফ',
+    route: '/portal/hr',
+    icon: 'UserCog',
+    sortOrder: 60,
+    requiredPermission: PERMISSIONS.HR_STAFF_VIEW,
+  });
+
   // 9. Demo Accounts (LOCAL DEV ONLY)
   const adminHash = await bcrypt.hash('Admin@1234', 10);
   const teacherHash = await bcrypt.hash('Teacher@1234', 10);
@@ -849,11 +975,592 @@ async function main() {
     },
   });
 
+  await prisma.notice.upsert({
+    where: { slug: 'parent-portal-claim-code-guide-2027' },
+    update: {},
+    create: {
+      campusId: campus.id,
+      authorId: superAdmin.id,
+      slug: 'parent-portal-claim-code-guide-2027',
+      titleEn: 'Activate Your Parent & Kids Portal with Your Claim Code',
+      titleBn: 'Claim Code ব্যবহার করে অভিভাবক ও স্টুডেন্ট পোর্টাল চালু করুন',
+      bodyEn:
+        'New and existing guardians can register securely using their email or Bangladesh phone number along with the one-time Claim Code printed on the admission receipt.',
+      bodyBn:
+        'ভর্তির রসিদে প্রিন্ট করা One-Time Claim Code এবং ইমেইল অথবা মোবাইল নম্বর ব্যবহার করে অভিভাবকরা নিরাপদে পোর্টাল অ্যাকাউন্ট চালু করতে পারবেন।',
+      audience: 'PUBLIC',
+      isPinned: false,
+      isPublished: true,
+      publishedAt: new Date('2026-12-15T00:00:00.000Z'),
+    },
+  });
+
+  // 10. Dynamic Admissions Fees, Facilities & Info Sections (only seed when empty so admin edits persist!)
+  const existingFees = await prisma.admissionFeeItem.count({ where: { campusId: campus.id } });
+  if (existingFees === 0) {
+    await prisma.admissionFeeItem.createMany({
+      data: [
+        {
+          campusId: campus.id,
+          versionCode: 'BANGLA',
+          category: 'ADMISSION',
+          labelEn: 'Admission Fee (New Student)',
+          labelBn: 'ভর্তি ফি (নতুন শিক্ষার্থী)',
+          amount: 8000,
+          billingCycle: 'ONE_TIME',
+          noteEn: 'One-time fee at initial enrollment',
+          noteBn: 'নতুন ভর্তির সময় এককালীন প্রদেয়',
+          sortOrder: 1,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ENGLISH',
+          category: 'ADMISSION',
+          labelEn: 'Admission Fee (New Student)',
+          labelBn: 'ভর্তি ফি (নতুন শিক্ষার্থী)',
+          amount: 10000,
+          billingCycle: 'ONE_TIME',
+          noteEn: 'One-time fee at initial enrollment',
+          noteBn: 'নতুন ভর্তির সময় এককালীন প্রদেয়',
+          sortOrder: 1,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'SESSION',
+          labelEn: 'Annual Session / Re-admission Charge',
+          labelBn: 'বার্ষিক সেশন / পুনঃভর্তি চার্জ',
+          amount: 4500,
+          billingCycle: 'YEARLY',
+          noteEn: 'Covers annual development, calendar & activities',
+          noteBn: 'বার্ষিক উন্নয়ন, ক্যালেন্ডার ও সহশিক্ষা কার্যক্রম অন্তর্ভুক্ত',
+          sortOrder: 2,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'BANGLA',
+          category: 'MONTHLY_TUITION',
+          labelEn: 'Monthly Tuition Fee',
+          labelBn: 'মাসিক বেতন (টিউশন ফি)',
+          amount: 2200,
+          billingCycle: 'MONTHLY',
+          noteEn: 'Bangla Version standard monthly fee (due by 10th)',
+          noteBn: 'বাংলা ভার্সনের মাসিক বেতন (প্রতি মাসের ১০ তারিখের মধ্যে)',
+          sortOrder: 3,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ENGLISH',
+          category: 'MONTHLY_TUITION',
+          labelEn: 'Monthly Tuition Fee',
+          labelBn: 'মাসিক বেতন (টিউশন ফি)',
+          amount: 3200,
+          billingCycle: 'MONTHLY',
+          noteEn: 'English Version standard monthly fee (due by 10th)',
+          noteBn: 'ইংরেজি ভার্সনের মাসিক বেতন (প্রতি মাসের ১০ তারিখের মধ্যে)',
+          sortOrder: 3,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'BOOKS_STATIONERY',
+          labelEn: 'Textbook Set (NCTB + Supplementary)',
+          labelBn: 'পাঠ্যবই সেট (এনসিটিবি ও সহায়ক বই)',
+          amount: 2400,
+          billingCycle: 'YEARLY',
+          noteEn: 'Estimated bundle; varies slightly by class',
+          noteBn: 'আনুমানিক মূল্য; শ্রেণিভেদে সামান্য পরিবর্তিত হতে পারে',
+          sortOrder: 4,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'BOOKS_STATIONERY',
+          labelEn: 'Exercise Notebooks (Khata) & Stationery',
+          labelBn: 'খাতা ও স্টেশনারি প্যাকেজ',
+          amount: 1200,
+          billingCycle: 'YEARLY',
+          noteEn: 'School-branded Bangla, English, Math & Drawing notebooks',
+          noteBn: 'স্কুল লোগোযুক্ত বাংলা, ইংরেজি, গণিত ও ড্রয়িং খাতা',
+          sortOrder: 5,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'UNIFORM_ID',
+          labelEn: 'School Uniform (1 Complete Set)',
+          labelBn: 'স্কুল ইউনিফর্ম (১ সেট)',
+          amount: 1600,
+          billingCycle: 'ONE_TIME',
+          noteEn: 'Shirt, pant/skirt, tie & shoulder badge',
+          noteBn: 'শার্ট, প্যান্ট/স্কার্ট, টাই ও শোল্ডার ব্যাজ',
+          sortOrder: 6,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'UNIFORM_ID',
+          labelEn: 'Student ID Card, Ribbon & School Diary',
+          labelBn: 'আইডি কার্ড, রিবন ও স্কুল ডায়েরি',
+          amount: 450,
+          billingCycle: 'YEARLY',
+          noteEn: 'Includes PVC QR ID card + Guardian pickup pass',
+          noteBn: 'QR যুক্ত PVC আইডি কার্ড ও অভিভাবক পিকআপ কার্ডসহ',
+          sortOrder: 7,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'EXAM_FEE',
+          labelEn: 'Term Examination Fee',
+          labelBn: 'সাময়িক পরীক্ষার ফি',
+          amount: 600,
+          billingCycle: 'PER_TERM',
+          noteEn: '3 terms per year (1st Term, Half-Yearly, Final)',
+          noteBn: 'বছরে ৩টি পরীক্ষা (১ম সাময়িক, অর্ধ-বার্ষিক, বার্ষিক)',
+          sortOrder: 8,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'OPTIONAL_SERVICE',
+          labelEn: 'Annual Class Party & Cultural Celebration',
+          labelBn: 'বার্ষিক ক্লাস পার্টি ও সাংস্কৃতিক উৎসব',
+          amount: 800,
+          billingCycle: 'OPTIONAL',
+          noteEn: 'Includes refreshments, gifts & stage activities',
+          noteBn: 'খাবার, উপহার ও সাংস্কৃতিক আয়োজন অন্তর্ভুক্ত',
+          sortOrder: 9,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'OPTIONAL_SERVICE',
+          labelEn: 'Annual Study Tour / Picnic',
+          labelBn: 'বার্ষিক শিক্ষা সফর / পিকনিক',
+          amount: 1500,
+          billingCycle: 'OPTIONAL',
+          noteEn: 'Safe AC transport, meals & guided excursion',
+          noteBn: 'নিরাপদ পরিবহন, খাবার ও গাইডেড ভ্রমণসহ',
+          sortOrder: 10,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'OPTIONAL_SERVICE',
+          labelEn: 'School Van / Transport Service',
+          labelBn: 'স্কুল ভ্যান / পরিবহন সেবা',
+          amount: 1500,
+          billingCycle: 'MONTHLY',
+          noteEn: 'Varies by distance/route within coverage area',
+          noteBn: 'দূরত্ব ও রুট অনুযায়ী ভাড়া নির্ধারিত হবে',
+          sortOrder: 11,
+        },
+        {
+          campusId: campus.id,
+          versionCode: 'ALL',
+          category: 'OPTIONAL_SERVICE',
+          labelEn: 'After-School Daycare & Guided Study',
+          labelBn: 'ডে-কেয়ার ও গাইডেড স্টাডি (ঐচ্ছিক)',
+          amount: 2000,
+          billingCycle: 'MONTHLY',
+          noteEn: 'Caring supervision after morning shift till 3:00 PM',
+          noteBn: 'প্রভাতি শিফটের পর দুপুর ৩টা পর্যন্ত যত্নশীল তত্ত্বাবধান',
+          sortOrder: 12,
+        },
+      ],
+    });
+  }
+
+  const existingFacilities = await prisma.schoolFacility.count({ where: { campusId: campus.id } });
+  if (existingFacilities === 0) {
+    await prisma.schoolFacility.createMany({
+      data: [
+        {
+          campusId: campus.id,
+          category: 'EVENTS',
+          icon: 'Bus',
+          titleEn: 'Annual Study Tour & Picnic',
+          titleBn: 'বার্ষিক শিক্ষা সফর ও পিকনিক',
+          descriptionEn: 'Safe, teacher-guided excursions every year to spark curiosity and friendship.',
+          descriptionBn: 'শিক্ষকদের তত্ত্বাবধানে নিরাপদ ও আনন্দময় বার্ষিক শিক্ষা সফর।',
+          isFeatured: true,
+          sortOrder: 1,
+        },
+        {
+          campusId: campus.id,
+          category: 'EVENTS',
+          icon: 'PartyPopper',
+          titleEn: 'Class Parties & Celebrations',
+          titleBn: 'ক্লাস পার্টি ও উৎসব উদযাপন',
+          descriptionEn: 'Joyful term-end class parties, Pahela Boishakh, Eid & festival mornings.',
+          descriptionBn: 'প্রতি টার্মে ক্লাস পার্টি, পহেলা বৈশাখ ও জাতীয় দিবস উদযাপন।',
+          isFeatured: true,
+          sortOrder: 2,
+        },
+        {
+          campusId: campus.id,
+          category: 'SAFETY',
+          icon: 'ShieldCheck',
+          titleEn: 'CCTV & Authorized Pickup Safety',
+          titleBn: 'সিসিটিভি ও নিরাপদ পিকআপ ব্যবস্থা',
+          descriptionEn: 'Verified QR guardian pickup passes and monitored campus entry/exit.',
+          descriptionBn: 'ভেরিফায়েড অভিভাবক ছাড়া কোনো শিশুকে ছুটি দেওয়া হয় না।',
+          isFeatured: true,
+          sortOrder: 3,
+        },
+        {
+          campusId: campus.id,
+          category: 'ACADEMIC',
+          icon: 'MonitorPlay',
+          titleEn: 'Bright Multimedia Classrooms',
+          titleBn: 'মাল্টিমিডিয়া ও আলোকিত শ্রেণিকক্ষ',
+          descriptionEn: 'Clean, airy rooms with visual learning aids for rhymes, phonics & science.',
+          descriptionBn: 'ছবি ও ভিডিওর মাধ্যমে সহজ ও আনন্দময় পাঠদানের আধুনিক কক্ষ।',
+          isFeatured: true,
+          sortOrder: 4,
+        },
+        {
+          campusId: campus.id,
+          category: 'CO_CURRICULAR',
+          icon: 'Palette',
+          titleEn: 'Art, Drawing & Recitation Clubs',
+          titleBn: 'আর্ট, ড্রয়িং ও আবৃত্তি ক্লাব',
+          descriptionEn: 'Weekly painting, handwriting, storytelling & English speaking sessions.',
+          descriptionBn: 'সাপ্তাহিক ছবি আঁকা, হাতের লেখা ও সুন্দর উচ্চারণ চর্চা।',
+          sortOrder: 5,
+        },
+        {
+          campusId: campus.id,
+          category: 'EVENTS',
+          icon: 'Trophy',
+          titleEn: 'Annual Sports Day & Prize Giving',
+          titleBn: 'বার্ষিক ক্রীড়া প্রতিযোগিতা ও পুরস্কার',
+          descriptionEn: 'Fun athletic games, medals & recognition celebrating every child.',
+          descriptionBn: 'সব শিশুদের অংশগ্রহণে ক্রীড়া উৎসব, পদক ও পুরস্কার বিতরণ।',
+          sortOrder: 6,
+        },
+        {
+          campusId: campus.id,
+          category: 'ACADEMIC',
+          icon: 'BookOpen',
+          titleEn: 'Kids Library & Story Hour',
+          titleBn: 'শিশুতোষ লাইব্রেরি ও গল্পের আসর',
+          descriptionEn: 'Illustrated Bangla and English storybooks nurturing an early reading habit.',
+          descriptionBn: 'বাংলা ও ইংরেজি রঙিন গল্পের বইয়ের মাধ্যমে পড়ার অভ্যাস গঠন।',
+          sortOrder: 7,
+        },
+        {
+          campusId: campus.id,
+          category: 'CARE',
+          icon: 'HeartPulse',
+          titleEn: 'First Aid & Health Awareness',
+          titleBn: 'প্রাথমিক চিকিৎসা ও স্বাস্থ্য সচেতনতা',
+          descriptionEn: 'Dedicated first-aid kit, clean RO drinking water & hygienic washrooms.',
+          descriptionBn: 'বিশুদ্ধ পানীয় জল, পরিচ্ছন্ন ওয়াশরুম ও প্রাথমিক চিকিৎসা ব্যবস্থা।',
+          sortOrder: 8,
+        },
+        {
+          campusId: campus.id,
+          category: 'SAFETY',
+          icon: 'Smartphone',
+          titleEn: 'Digital Diary & Kids Portal',
+          titleBn: 'ডিজিটাল ডায়েরি ও কিডস পোর্টাল',
+          descriptionEn: 'Live homework, notices, results & parent-controlled safe student portal.',
+          descriptionBn: 'হোমওয়ার্ক, নোটিশ ও অভিভাবক-নিয়ন্ত্রিত নিরাপদ পোর্টাল সুবিধা।',
+          sortOrder: 9,
+        },
+      ],
+    });
+  }
+
+  const existingInfo = await prisma.admissionInfoSection.count({ where: { campusId: campus.id } });
+  if (existingInfo === 0) {
+    await prisma.admissionInfoSection.createMany({
+      data: [
+        {
+          campusId: campus.id,
+          sectionType: 'DOCUMENT',
+          titleEn: 'Required Admission Documents',
+          titleBn: 'ভর্তির প্রয়োজনীয় কাগজপত্র',
+          bodyEn:
+            '• Copy of 17-digit Birth Registration Certificate (BRN)\n• Copy of Father & Mother National ID (NID)\n• 3 passport-size color photos of the student\n• Photos & mobile numbers of authorized pickup person\n• Transfer Certificate (TC) from previous school (for Classes 1–5)',
+          bodyBn:
+            '• শিক্ষার্থীর ১৭ ডিজিটের জন্ম নিবন্ধন সনদের (BRN) ফটোকপি\n• বাবা ও মায়ের জাতীয় পরিচয়পত্রের (NID) ফটোকপি\n• শিক্ষার্থীর পাসপোর্ট সাইজের ৩ কপি রঙিন ছবি\n• অনুমোদিত অভিভাবকের (Pickup Person) ছবি ও মোবাইল নম্বর\n• পূর্ববর্তী স্কুলের ছাড়পত্র (TC) — ১ম থেকে ৫ম শ্রেণির জন্য',
+          sortOrder: 1,
+        },
+        {
+          campusId: campus.id,
+          sectionType: 'SCHOLARSHIP_DISCOUNT',
+          titleEn: 'Sibling Discount & Fee Waivers',
+          titleBn: 'ভাই-বোন ছাড় ও ফি ওয়েভার',
+          bodyEn:
+            '• 15% monthly tuition discount for the 2nd sibling enrolled at AIS.\n• Merit scholarships available for top term performers (Class 1–5).\n• Staff-child fee waiver applicable per school policy.',
+          bodyBn:
+            '• একই স্কুলের ২য় সন্তানের মাসিক বেতনে ১৫% ছাড়।\n• ১ম থেকে ৫ম শ্রেণির মেধাবী শিক্ষার্থীদের জন্য বিশেষ বৃত্তি।\n• স্কুলের নীতিমালা অনুযায়ী শিক্ষক/স্টাফ সন্তানের জন্য বিশেষ ওয়েভার।',
+          sortOrder: 2,
+        },
+        {
+          campusId: campus.id,
+          sectionType: 'NOTE',
+          titleEn: 'Payment & Office Schedule Note',
+          titleBn: 'ফি পরিশোধ ও অফিস সময়সূচি',
+          bodyEn:
+            'Monthly tuition fee is due by the 10th of each month. Cash and manual bKash/Nagad payments are accepted at the school office Sunday–Thursday (8:00 AM–4:00 PM). Closed Friday & Saturday. Online payment integration coming soon.',
+          bodyBn:
+            'প্রতি মাসের ১০ তারিখের মধ্যে মাসিক বেতন পরিশোধ করতে হবে। রবি–বৃহঃ সকাল ৮:০০ থেকে বিকাল ৪:০০ পর্যন্ত অফিসে নগদ অথবা bKash/Nagad-এ ফি জমা দেওয়া যাবে। শুক্র–শনি বন্ধ।',
+          sortOrder: 3,
+        },
+      ],
+    });
+  }
+
+  // 11. Demo Accountant Account
+  const accountantHash = await bcrypt.hash('Account@1234', 10);
+  const accountantUser = await prisma.user.upsert({
+    where: { email: 'accountant@ais.edu.bd' },
+    update: {},
+    create: {
+      campusId: campus.id,
+      accountType: 'STAFF',
+      fullName: 'Mr. Rafiqul Islam',
+      email: 'accountant@ais.edu.bd',
+      phone: '01733000001',
+      passwordHash: accountantHash,
+      preferredLocale: 'en',
+    },
+  });
+  await prisma.userRole.upsert({
+    where: {
+      userId_roleId: { userId: accountantUser.id, roleId: roleIdByCode.get(ROLE_CODES.ACCOUNTANT)! },
+    },
+    update: {},
+    create: {
+      userId: accountantUser.id,
+      roleId: roleIdByCode.get(ROLE_CODES.ACCOUNTANT)!,
+      isDefault: true,
+    },
+  });
+
+  // 12. Sample Subjects
+  const subjectDefs = [
+    { code: 'BAN', nameEn: 'Bangla', nameBn: 'বাংলা' },
+    { code: 'ENG', nameEn: 'English', nameBn: 'ইংরেজি' },
+    { code: 'MATH', nameEn: 'Mathematics', nameBn: 'গণিত' },
+    { code: 'SCI', nameEn: 'General Science', nameBn: 'প্রাথমিক বিজ্ঞান' },
+    { code: 'REL_ISLAM', nameEn: 'Islam & Moral Education', nameBn: 'ইসলাম ও নৈতিক শিক্ষা', religion: 'Islam' },
+    { code: 'ART', nameEn: 'Drawing & Art', nameBn: 'চারু ও কারুকলা' },
+  ];
+  const subjMap: Record<string, string> = {};
+  for (const s of subjectDefs) {
+    const rec = await prisma.subject.upsert({
+      where: { code: s.code },
+      update: {},
+      create: s,
+    });
+    subjMap[s.code] = rec.id;
+  }
+
+  // 13. Sample Homework (only if empty)
+  if ((await prisma.homework.count()) === 0) {
+    await prisma.homework.createMany({
+      data: [
+        {
+          sectionId: class3BvSection.id,
+          subjectId: subjMap['MATH'],
+          authorId: teacherUser.id,
+          titleEn: 'Multiplication Table Practice (6 to 9)',
+          titleBn: 'নামতা অনুশীলন (৬ থেকে ৯)',
+          bodyEn: 'Write tables of 6, 7, 8, and 9 neatly in the math exercise book.',
+          bodyBn: 'গণিত খাতায় ৬, ৭, ৮ এবং ৯-এর নামতা সুন্দর করে লিখে আনতে হবে।',
+          dueDate: new Date('2027-01-04T00:00:00.000Z'),
+        },
+        {
+          sectionId: playEvSection.id,
+          subjectId: subjMap['ENG'],
+          authorId: teacherUser.id,
+          titleEn: 'Color the Apple & Practice Letter A',
+          titleBn: 'আপেল রঙ করো ও A অক্ষর লেখা',
+          bodyEn: 'Complete worksheet page 5 with red crayon and read the rhyme aloud.',
+          bodyBn: 'ওয়ার্কশিট পৃষ্ঠা ৫ রঙ করে ছড়াটি পড়ে আসতে হবে।',
+          dueDate: new Date('2027-01-04T00:00:00.000Z'),
+        },
+      ],
+    });
+  }
+
+  // 14. Sample Fee Invoices & Cashbook Entries (only if empty)
+  if ((await prisma.feeInvoice.count()) === 0) {
+    const inv1 = await prisma.feeInvoice.create({
+      data: {
+        campusId: campus.id,
+        studentId: kid1.id,
+        invoiceNo: 'AIS-INV-202701-001',
+        title: 'Tuition Fee — January 2027',
+        billingPeriod: '2027-01',
+        amountDue: 3200,
+        amountPaid: 3200,
+        status: 'PAID',
+        dueDate: new Date('2027-01-10T00:00:00.000Z'),
+      },
+    });
+    await prisma.feePayment.create({
+      data: {
+        invoiceId: inv1.id,
+        receiptNo: 'AIS-RCP-2027-0001',
+        amount: 3200,
+        method: 'BKASH',
+        txReference: 'BK7X92DEMO',
+        collectedById: accountantUser.id,
+      },
+    });
+    await prisma.feeInvoice.create({
+      data: {
+        campusId: campus.id,
+        studentId: kid2.id,
+        invoiceNo: 'AIS-INV-202701-002',
+        title: 'Tuition Fee — January 2027',
+        billingPeriod: '2027-01',
+        amountDue: 2200,
+        discount: 330, // 15% sibling discount!
+        amountPaid: 0,
+        status: 'UNPAID',
+        dueDate: new Date('2027-01-10T00:00:00.000Z'),
+        note: '15% sibling discount applied',
+      },
+    });
+  }
+
+  if ((await prisma.cashbookEntry.count()) === 0) {
+    await prisma.cashbookEntry.createMany({
+      data: [
+        {
+          campusId: campus.id,
+          type: 'INCOME',
+          category: 'Student Fees',
+          title: 'Tuition Fee — Ayaan Rahman (AIS-RCP-2027-0001)',
+          amount: 3200,
+          method: 'BKASH',
+          entryDate: new Date('2026-12-30T00:00:00.000Z'),
+          recordedById: accountantUser.id,
+        },
+        {
+          campusId: campus.id,
+          type: 'EXPENSE',
+          category: 'Utilities',
+          title: 'Classroom Electricity & Internet Bill',
+          amount: 4500,
+          method: 'BANK',
+          entryDate: new Date('2026-12-28T00:00:00.000Z'),
+          recordedById: accountantUser.id,
+        },
+      ],
+    });
+  }
+
+  // 15. Sample Published Exam & Report Card Marks (BD GPA 5.0)
+  if ((await prisma.exam.count()) === 0) {
+    const exam = await prisma.exam.create({
+      data: {
+        campusId: campus.id,
+        academicYearId: academicYear.id,
+        nameEn: '1st Term Examination 2027',
+        nameBn: '১ম সাময়িক পরীক্ষা ২০২৭',
+        termCode: 'TERM_1',
+        startDate: new Date('2027-04-05T00:00:00.000Z'),
+        isPublished: true,
+      },
+    });
+    await prisma.examMark.createMany({
+      data: [
+        {
+          examId: exam.id,
+          studentId: kid2.id,
+          sectionId: class3BvSection.id,
+          subjectId: subjMap['BAN'],
+          writtenMarks: 68,
+          oralMarks: 10,
+          ctMarks: 10,
+          totalMarks: 88,
+          fullMarks: 100,
+          grade: 'A+',
+          gpa: 5.0,
+        },
+        {
+          examId: exam.id,
+          studentId: kid2.id,
+          sectionId: class3BvSection.id,
+          subjectId: subjMap['ENG'],
+          writtenMarks: 62,
+          oralMarks: 9,
+          ctMarks: 11,
+          totalMarks: 82,
+          fullMarks: 100,
+          grade: 'A+',
+          gpa: 5.0,
+        },
+        {
+          examId: exam.id,
+          studentId: kid2.id,
+          sectionId: class3BvSection.id,
+          subjectId: subjMap['MATH'],
+          writtenMarks: 70,
+          oralMarks: 8,
+          ctMarks: 12,
+          totalMarks: 90,
+          fullMarks: 100,
+          grade: 'A+',
+          gpa: 5.0,
+        },
+      ],
+    });
+  }
+
+  // 16. Sample Authorized Pickup Pass & Attendance Records
+  await prisma.authorizedPickup.upsert({
+    where: { qrToken: 'AIS-PICKUP-DEMO-001' },
+    update: {},
+    create: {
+      studentId: kid1.id,
+      fullName: 'Md. Karim Rahman',
+      relation: 'Father',
+      phone: '01711000001',
+      qrToken: 'AIS-PICKUP-DEMO-001',
+      isActive: true,
+    },
+  });
+
+  const todayUtc = new Date();
+  const attDate = new Date(Date.UTC(todayUtc.getUTCFullYear(), todayUtc.getUTCMonth(), todayUtc.getUTCDate()));
+  await prisma.studentAttendance.upsert({
+    where: { studentId_date: { studentId: kid2.id, date: attDate } },
+    update: {},
+    create: {
+      studentId: kid2.id,
+      sectionId: class3BvSection.id,
+      date: attDate,
+      status: 'PRESENT',
+      markedById: teacherUser.id,
+    },
+  });
+  await prisma.studentAttendance.upsert({
+    where: { studentId_date: { studentId: kid1.id, date: attDate } },
+    update: {},
+    create: {
+      studentId: kid1.id,
+      sectionId: playEvSection.id,
+      date: attDate,
+      status: 'PRESENT',
+      markedById: teacherUser.id,
+    },
+  });
+
   console.log('Seed complete!');
-  console.log('  Super Admin : admin@ais.edu.bd   / 01700000001 | Pass: Admin@1234');
-  console.log('  Teacher     : teacher@ais.edu.bd / 01722000001 | Pass: Teacher@1234');
-  console.log('  Demo Parent : parent@ais.edu.bd  / 01711000001 | Pass: Parent@1234');
-  console.log('  Demo Student: AIS-2027-BV-301                  | PIN : 1234');
+  console.log('  Super Admin : admin@ais.edu.bd      / 01700000001 | Pass: Admin@1234');
+  console.log('  Teacher     : teacher@ais.edu.bd    / 01722000001 | Pass: Teacher@1234');
+  console.log('  Accountant  : accountant@ais.edu.bd / 01733000001 | Pass: Account@1234');
+  console.log('  Demo Parent : parent@ais.edu.bd     / 01711000001 | Pass: Parent@1234');
+  console.log('  Demo Student: AIS-2027-BV-301                     | PIN : 1234');
   console.log('  Claim Code  : AIS-DEMO-2027 (links to Ayaan Rahman - Play, EV)');
 }
 

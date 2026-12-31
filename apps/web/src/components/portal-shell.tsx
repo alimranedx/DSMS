@@ -4,18 +4,26 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Award,
+  Bell,
   BookOpen,
+  CalendarCheck,
   ChevronDown,
+  ClipboardList,
   GraduationCap,
   KeyRound,
+  Landmark,
   LayoutDashboard,
   Lock,
   LogOut,
   Menu,
+  NotebookPen,
   ShieldCheck,
   Sparkles,
   UserCheck,
+  UserCog,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import type { Locale, MenuTreeNode } from '@ais/shared';
@@ -25,9 +33,17 @@ import { ThemeToggle } from './theme-toggle';
 import { LangToggle } from './lang-toggle';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  Award,
+  Bell,
   BookOpen,
+  CalendarCheck,
+  ClipboardList,
+  Landmark,
   LayoutDashboard,
+  NotebookPen,
+  UserCog,
   Users,
+  Wallet,
   ShieldCheck,
   Sparkles,
   GraduationCap,
@@ -241,7 +257,7 @@ export function PortalShell({
 
       {/* Main content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b surface/90 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-stone-200/90 bg-white/95 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-[#0b1320]/95 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"

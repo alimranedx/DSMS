@@ -8,6 +8,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { StudentPortalModule } from './modules/student-portal/student-portal.module';
 import { HealthModule } from './modules/health/health.module';
 import { PublicModule } from './modules/public/public.module';
+import { AdmissionsCmsModule } from './modules/admissions-cms/admissions-cms.module';
+import { SchoolErpModule } from './modules/school-erp/school-erp.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 
@@ -19,6 +21,8 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     RbacModule,
     AuthModule,
     StudentPortalModule,
+    AdmissionsCmsModule,
+    SchoolErpModule,
     PublicModule,
     HealthModule,
   ],

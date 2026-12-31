@@ -20,6 +20,7 @@ const config: Config = {
           950: '#022c22',
         },
         gold: {
+          300: '#fcd34d',
           400: '#fbbf24',
           500: '#f59e0b',
           600: '#d97706',
@@ -27,11 +28,12 @@ const config: Config = {
       },
       fontFamily: {
         sans: ['var(--font-jakarta)', 'var(--font-hind)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-playfair)', 'var(--font-hind)', 'Georgia', 'serif'],
         bn: ['var(--font-hind)', 'var(--font-jakarta)', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        soft: '0 8px 30px rgba(2, 44, 34, 0.06)',
-        card: '0 2px 12px rgba(15, 23, 42, 0.05)',
+        soft: '0 12px 40px rgba(2, 44, 34, 0.08)',
+        card: '0 2px 14px rgba(15, 23, 42, 0.05)',
       },
     },
   },

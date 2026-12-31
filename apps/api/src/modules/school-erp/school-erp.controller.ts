@@ -1,0 +1,333 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  admitStudentSchema,
+  bulkAttendanceSchema,
+  bulkMarksSchema,
+  collectPaymentSchema,
+  createCashbookEntrySchema,
+  createExamSchema,
+  createHomeworkSchema,
+  createNoticeSchema,
+  createPickupSchema,
+  createSectionSchema,
+  createStaffSchema,
+  createSubjectSchema,
+  generateSectionInvoicesSchema,
+  PERMISSIONS,
+  publishExamSchema,
+  updateStudentSchema,
+  voidPaymentSchema,
+} from '@ais/shared';
+import { SchoolErpService } from './school-erp.service';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { CurrentUser, type RequestUser } from '../../common/decorators/current-user.decorator';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+
+@ApiTags('School ERP Core Modules (Validated & Scoped)')
+@ApiBearerAuth()
+@Controller('erp')
+export class SchoolErpController {
+  constructor(private readonly service: SchoolErpService) {}
+
+  @Get('dashboard/summary')
+  getDashboardSummary() {
+    return this.service.getDashboardSummary();
+  }
+
+  // Live Parent & Student Overviews
+  @Get('portal/parent-overview')
+  @RequirePermission(PERMISSIONS.DASHBOARD_PARENT_VIEW)
+  getParentOverview(@CurrentUser() user: RequestUser) {
+    return this.service.getParentOverview(user);
+  }
+
+  @Get('portal/student-overview')
+  @RequirePermission(PERMISSIONS.DASHBOARD_STUDENT_VIEW)
+  getStudentOverview(@CurrentUser() user: RequestUser) {
+    return this.service.getStudentOverview(user);
+  }
+
+  // Academics
+  @Get('academics')
+  getAcademics() {
+    return this.service.getAcademics();
+  }
+
+  @Post('sections')
+  @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
+  createSection(@Body(new ZodValidationPipe(createSectionSchema)) body: any) {
+    return this.service.createSection(body);
+  }
+
+  @Post('subjects')
+  @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
+  createSubject(@Body(new ZodValidationPipe(createSubjectSchema)) body: any) {
+    return this.service.createSubject(body);
+  }
+
+  // Students & Authorized Pickup
+  @Get('students')
+  @RequirePermission(PERMISSIONS.STUDENTS_PROFILE_VIEW)
+  listStudents(
+    @CurrentUser() user: RequestUser,
+    @Query('sectionId') sectionId?: string,
+    @Query('versionCode') versionCode?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.service.listStudents(user, { sectionId, versionCode, search });
+  }
+
+  @Post('students')
+  @RequirePermission(PERMISSIONS.STUDENTS_PROFILE_CREATE)
+  admitStudent(
+    @Body(new ZodValidationPipe(admitStudentSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.admitStudent(body, user.userId);
+  }
+
+  @Patch('students/:id')
+  @RequirePermission(PERMISSIONS.STUDENTS_PROFILE_EDIT)
+  updateStudent(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateStudentSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.updateStudent(id, body, user.userId);
+  }
+
+  @Delete('students/:id')
+  @RequirePermission(PERMISSIONS.STUDENTS_PROFILE_DELETE)
+  deleteStudent(@Param('id') id: string, @CurrentUser() user: RequestUser) {
+    return this.service.deleteStudent(id, user.userId);
+  }
+
+  @Get('students/:id/pickups')
+  @RequirePermission(PERMISSIONS.STUDENTS_PICKUP_VIEW)
+  listPickups(@CurrentUser() user: RequestUser, @Param('id') studentId: string) {
+    return this.service.listPickups(user, studentId);
+  }
+
+  @Post('students/:id/pickups')
+  @RequirePermission(PERMISSIONS.STUDENTS_PICKUP_MANAGE)
+  createPickup(
+    @Param('id') studentId: string,
+    @Body(new ZodValidationPipe(createPickupSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.createPickup(studentId, body, user.userId);
+  }
+
+  @Delete('pickups/:pickupId')
+  @RequirePermission(PERMISSIONS.STUDENTS_PICKUP_MANAGE)
+  deletePickup(@Param('pickupId') pickupId: string, @CurrentUser() user: RequestUser) {
+    return this.service.deletePickup(pickupId, user.userId);
+  }
+
+  @Get('gate/verify/:qrToken')
+  @RequirePermission(PERMISSIONS.STUDENTS_PICKUP_VERIFY)
+  verifyPickupQr(@Param('qrToken') qrToken: string) {
+    return this.service.verifyPickupQr(qrToken);
+  }
+
+  // Attendance
+  @Get('attendance')
+  @RequirePermission(PERMISSIONS.ATTENDANCE_STUDENT_VIEW)
+  getAttendanceSheet(
+    @CurrentUser() user: RequestUser,
+    @Query('sectionId') sectionId: string,
+    @Query('date') date: string,
+  ) {
+    return this.service.getAttendanceSheet(user, sectionId, date);
+  }
+
+  @Post('attendance/bulk')
+  @RequirePermission(PERMISSIONS.ATTENDANCE_STUDENT_MARK)
+  saveAttendanceBulk(
+    @Body(new ZodValidationPipe(bulkAttendanceSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.saveAttendanceBulk(user, body);
+  }
+
+  @Get('attendance/student/:studentId')
+  @RequirePermission(PERMISSIONS.ATTENDANCE_STUDENT_VIEW)
+  getStudentAttendance(
+    @CurrentUser() user: RequestUser,
+    @Param('studentId') studentId: string,
+  ) {
+    return this.service.getStudentAttendanceSummary(user, studentId);
+  }
+
+  // Homework / Digital Diary
+  @Get('homework')
+  @RequirePermission(PERMISSIONS.DIARY_HOMEWORK_VIEW)
+  listHomework(@CurrentUser() user: RequestUser, @Query('sectionId') sectionId?: string) {
+    return this.service.listHomework(user, sectionId);
+  }
+
+  @Post('homework')
+  @RequirePermission(PERMISSIONS.DIARY_HOMEWORK_MANAGE)
+  createHomework(
+    @Body(new ZodValidationPipe(createHomeworkSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.createHomework(user, body);
+  }
+
+  @Delete('homework/:id')
+  @RequirePermission(PERMISSIONS.DIARY_HOMEWORK_MANAGE)
+  deleteHomework(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.service.deleteHomework(user, id);
+  }
+
+  // Notices CMS
+  @Get('notices')
+  @RequirePermission(PERMISSIONS.COMMS_NOTICE_VIEW)
+  listNotices() {
+    return this.service.listAllNotices();
+  }
+
+  @Post('notices')
+  @RequirePermission(PERMISSIONS.COMMS_NOTICE_MANAGE)
+  createNotice(
+    @Body(new ZodValidationPipe(createNoticeSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.createNotice(body, user.userId);
+  }
+
+  @Delete('notices/:id')
+  @RequirePermission(PERMISSIONS.COMMS_NOTICE_MANAGE)
+  deleteNotice(@Param('id') id: string) {
+    return this.service.deleteNotice(id);
+  }
+
+  // Fees, Receipts & Auditable Void
+  @Get('fees/invoices')
+  @RequirePermission(PERMISSIONS.FEES_INVOICE_VIEW)
+  listInvoices(
+    @CurrentUser() user: RequestUser,
+    @Query('status') status?: string,
+    @Query('studentId') studentId?: string,
+  ) {
+    return this.service.listInvoices(user, { status, studentId });
+  }
+
+  @Post('fees/generate-section')
+  @RequirePermission(PERMISSIONS.FEES_INVOICE_GENERATE)
+  generateSectionInvoices(
+    @Body(new ZodValidationPipe(generateSectionInvoicesSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.generateSectionInvoices(body, user.userId);
+  }
+
+  @Post('fees/payments')
+  @RequirePermission(PERMISSIONS.FEES_PAYMENT_COLLECT)
+  collectPayment(
+    @Body(new ZodValidationPipe(collectPaymentSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.collectPayment(body, user.userId);
+  }
+
+  @Post('fees/payments/:id/void')
+  @RequirePermission(PERMISSIONS.FEES_PAYMENT_VOID)
+  voidPayment(
+    @Param('id') paymentId: string,
+    @Body(new ZodValidationPipe(voidPaymentSchema)) body: { reason: string },
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.voidPayment(paymentId, body.reason, user.userId);
+  }
+
+  // Accounts Cashbook
+  @Get('accounts/cashbook')
+  @RequirePermission(PERMISSIONS.ACCOUNTS_LEDGER_VIEW)
+  listCashbook() {
+    return this.service.listCashbook();
+  }
+
+  @Post('accounts/cashbook')
+  @RequirePermission(PERMISSIONS.ACCOUNTS_LEDGER_MANAGE)
+  createCashbookEntry(
+    @Body(new ZodValidationPipe(createCashbookEntrySchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.createCashbookEntry(body, user.userId);
+  }
+
+  @Delete('accounts/cashbook/:id')
+  @RequirePermission(PERMISSIONS.ACCOUNTS_LEDGER_MANAGE)
+  deleteCashbookEntry(@Param('id') id: string) {
+    return this.service.deleteCashbookEntry(id);
+  }
+
+  // Exams & Results
+  @Get('exams')
+  @RequirePermission(PERMISSIONS.EXAMS_SETUP_VIEW)
+  listExams() {
+    return this.service.listExams();
+  }
+
+  @Post('exams')
+  @RequirePermission(PERMISSIONS.EXAMS_SETUP_MANAGE)
+  createExam(@Body(new ZodValidationPipe(createExamSchema)) body: any) {
+    return this.service.createExam(body);
+  }
+
+  @Patch('exams/:id/publish')
+  @RequirePermission(PERMISSIONS.EXAMS_RESULT_PUBLISH)
+  togglePublish(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(publishExamSchema)) body: { isPublished: boolean },
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.toggleExamPublish(id, body.isPublished, user.userId);
+  }
+
+  @Get('exams/:id/marks')
+  @RequirePermission(PERMISSIONS.EXAMS_SETUP_VIEW)
+  getMarksSheet(
+    @CurrentUser() user: RequestUser,
+    @Param('id') examId: string,
+    @Query('sectionId') sectionId: string,
+    @Query('subjectId') subjectId: string,
+  ) {
+    return this.service.getExamMarksSheet(user, examId, sectionId, subjectId);
+  }
+
+  @Post('exams/:id/marks/bulk')
+  @RequirePermission(PERMISSIONS.EXAMS_MARKS_ENTER)
+  saveMarksBulk(
+    @CurrentUser() user: RequestUser,
+    @Param('id') examId: string,
+    @Body(new ZodValidationPipe(bulkMarksSchema)) body: any,
+  ) {
+    return this.service.saveMarksBulk(user, { ...body, examId });
+  }
+
+  @Get('exams/student/:studentId/report')
+  @RequirePermission(PERMISSIONS.EXAMS_RESULT_VIEW)
+  getStudentReport(@CurrentUser() user: RequestUser, @Param('studentId') studentId: string) {
+    return this.service.getStudentPublishedReports(user, studentId);
+  }
+
+  // HR / Staff
+  @Get('staff')
+  @RequirePermission(PERMISSIONS.HR_STAFF_VIEW)
+  listStaff() {
+    return this.service.listStaff();
+  }
+
+  @Post('staff')
+  @RequirePermission(PERMISSIONS.HR_STAFF_MANAGE)
+  createStaff(
+    @Body(new ZodValidationPipe(createStaffSchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.createStaff(body, user.userId);
+  }
+}

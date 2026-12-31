@@ -1,0 +1,96 @@
+'use client';
+
+import { useEffect, useState, use } from 'react';
+import { Bell, Plus, Trash2, X } from 'lucide-react';
+import type { Locale } from '@ais/shared';
+import { apiFetch } from '@/lib/api';
+
+interface NoticeRow {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  bodyEn: string;
+  bodyBn: string;
+  audience: string;
+  isPinned: boolean;
+  isPublished: boolean;
+  createdAt: string;
+}
+
+export default function NoticesCmsPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale: raw } = use(params);
+  const locale: Locale = raw === 'bn' ? 'bn' : 'en';
+  const isBn = locale === 'bn';
+
+  const [notices, setNotices] = useState<NoticeRow[]>([]);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', audience: 'PUBLIC', isPinned: false });
+
+  const load = () => {
+    apiFetch<NoticeRow[]>('/erp/notices').then(setNotices).catch(() => {});
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiFetch('/erp/notices', { method: 'POST', body: JSON.stringify({ ...form, isPublished: true }) });
+    setOpen(false);
+    setForm({ titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', audience: 'PUBLIC', isPinned: false });
+    load();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold">
+            <Bell className="h-6 w-6 text-brand-600" />
+            {isBn ? 'নোটিশ বোর্ড CMS' : 'Notice Board CMS'}
+          </h1>
+          <p className="text-xs text-muted sm:text-sm">
+            {isBn ? 'PUBLIC নোটিশ সরাসরি মেইন ওয়েবসাইটে (SEO) প্রদর্শিত হয়।' : 'PUBLIC notices publish live on the /en & /bn homepage.'}
+          </p>
+        </div>
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <Plus className="h-4 w-4" /> {isBn ? 'নতুন নোটিশ' : 'Publish Notice'}
+        </button>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {notices.map((n) => (
+          <div key={n.id} className="rounded-2xl border surface p-5 shadow-card">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex gap-1.5 text-[10px] font-bold">
+                <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-brand-800 dark:bg-brand-950 dark:text-brand-300">{n.audience}</span>
+                {n.isPinned && <span className="rounded-full bg-gold-400/20 px-2.5 py-0.5 text-gold-600">Pinned</span>}
+              </div>
+              <button type="button" onClick={async () => { await apiFetch(`/erp/notices/${n.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+            </div>
+            <h3 className="mt-3 text-base font-extrabold">{isBn ? n.titleBn : n.titleEn}</h3>
+            <p className="mt-1 text-sm text-muted">{isBn ? n.bodyBn : n.bodyEn}</p>
+          </div>
+        ))}
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <form onSubmit={submit} className="w-full max-w-lg space-y-3 rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">Publish Notice</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+            <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+              <option value="PUBLIC">PUBLIC (Homepage SEO + Portal)</option><option value="ALL_PORTAL">ALL PORTAL (Parents, Kids, Staff)</option><option value="STAFF">STAFF Only</option>
+            </select>
+            <input required placeholder="Title (English)" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <input required placeholder="শিরোনাম (বাংলা)" value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <textarea required rows={3} placeholder="Details (English)" value={form.bodyEn} onChange={(e) => setForm({ ...form, bodyEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <textarea required rows={3} placeholder="বিস্তারিত (বাংলা)" value={form.bodyBn} onChange={(e) => setForm({ ...form, bodyBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={form.isPinned} onChange={(e) => setForm({ ...form, isPinned: e.target.checked })} /> Pin to top</label>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Publish</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

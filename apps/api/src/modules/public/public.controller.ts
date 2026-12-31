@@ -2,11 +2,21 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
 import { PrismaService } from '../prisma/prisma.service';
+import { AdmissionsCmsService } from '../admissions-cms/admissions-cms.service';
 
 @ApiTags('Public Website (SEO)')
 @Controller('public')
 export class PublicController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly admissionsCms: AdmissionsCmsService,
+  ) {}
+
+  @Public()
+  @Get('admissions')
+  getAdmissionsData() {
+    return this.admissionsCms.getPublicData();
+  }
 
   @Public()
   @Get('school-info')

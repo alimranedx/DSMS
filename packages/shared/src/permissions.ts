@@ -81,6 +81,8 @@ export const PERMISSIONS = {
   COMMS_LEAVE_APPROVE: 'comms.leave.approve',
   CMS_WEBSITE_MANAGE: 'cms.website.manage',
   CMS_INQUIRY_MANAGE: 'cms.inquiry.manage',
+  CMS_ADMISSION_VIEW: 'cms.admission.view',
+  CMS_ADMISSION_MANAGE: 'cms.admission.manage',
 
   // RBAC & Audit
   RBAC_ROLE_VIEW: 'rbac.role.view',

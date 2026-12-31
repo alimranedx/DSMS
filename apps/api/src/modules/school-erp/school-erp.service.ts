@@ -1,0 +1,1495 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
+import type {
+  AttendanceStatus,
+  CashbookType,
+  Gender,
+  GuardianRelation,
+  PaymentMethod,
+} from '@prisma/client';
+import type { StudentPortalModule } from '@ais/shared';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { ScopeService } from '../rbac/scope.service';
+import type { RequestUser } from '../../common/decorators/current-user.decorator';
+
+/** Standard Bangladesh GPA 5.0 Grading Helper */
+export function calculateBdGrade(obtained: number, fullMarks = 100): { grade: string; gpa: number } {
+  const pct = fullMarks > 0 ? (obtained / fullMarks) * 100 : 0;
+  if (pct >= 80) return { grade: 'A+', gpa: 5.0 };
+  if (pct >= 70) return { grade: 'A', gpa: 4.0 };
+  if (pct >= 60) return { grade: 'A-', gpa: 3.5 };
+  if (pct >= 50) return { grade: 'B', gpa: 3.0 };
+  if (pct >= 40) return { grade: 'C', gpa: 2.0 };
+  if (pct >= 33) return { grade: 'D', gpa: 1.0 };
+  return { grade: 'F', gpa: 0.0 };
+}
+
+@Injectable()
+export class SchoolErpService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly scope: ScopeService,
+  ) {}
+
+  private async getCampusAndYear() {
+    const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
+    if (!campus) throw new NotFoundException('Default campus missing. Run DB seed.');
+    const year =
+      (await this.prisma.academicYear.findFirst({
+        where: { campusId: campus.id, isCurrent: true },
+      })) ??
+      (await this.prisma.academicYear.findFirst({
+        where: { campusId: campus.id },
+        orderBy: { year: 'desc' },
+      }));
+    if (!year) throw new NotFoundException('Academic year missing. Run DB seed.');
+    return { campus, year };
+  }
+
+  // ============================================================
+  // DASHBOARD LIVE SUMMARY (Real MySQL counts!)
+  // ============================================================
+  async getDashboardSummary() {
+    const { campus, year } = await this.getCampusAndYear();
+    const today = new Date();
+    const todayDate = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+    );
+
+    const [
+      totalStudents,
+      totalStaff,
+      totalSections,
+      pendingLinkRequests,
+      presentToday,
+      absentToday,
+      invoiceAgg,
+      incomeEntries,
+      expenseEntries,
+      publishedNotices,
+      publishedExams,
+    ] = await Promise.all([
+      this.prisma.student.count({ where: { campusId: campus.id, deletedAt: null, isActive: true } }),
+      this.prisma.user.count({
+        where: { campusId: campus.id, accountType: 'STAFF', deletedAt: null },
+      }),
+      this.prisma.section.count({ where: { campusId: campus.id, isActive: true } }),
+      this.prisma.parentLinkRequest.count({ where: { status: 'PENDING' } }),
+      this.prisma.studentAttendance.count({ where: { date: todayDate, status: 'PRESENT' } }),
+      this.prisma.studentAttendance.count({ where: { date: todayDate, status: 'ABSENT' } }),
+      this.prisma.feeInvoice.aggregate({
+        where: { campusId: campus.id, status: { not: 'VOID' } },
+        _sum: { amountDue: true, discount: true, amountPaid: true },
+      }),
+      this.prisma.cashbookEntry.aggregate({
+        where: { campusId: campus.id, type: 'INCOME' },
+        _sum: { amount: true },
+      }),
+      this.prisma.cashbookEntry.aggregate({
+        where: { campusId: campus.id, type: 'EXPENSE' },
+        _sum: { amount: true },
+      }),
+      this.prisma.notice.count({ where: { campusId: campus.id, isPublished: true } }),
+      this.prisma.exam.count({ where: { campusId: campus.id, isPublished: true } }),
+    ]);
+
+    const totalBilled =
+      Number(invoiceAgg._sum.amountDue ?? 0) - Number(invoiceAgg._sum.discount ?? 0);
+    const totalCollected = Number(invoiceAgg._sum.amountPaid ?? 0);
+    const totalIncome = Number(incomeEntries._sum.amount ?? 0);
+    const totalExpense = Number(expenseEntries._sum.amount ?? 0);
+
+    return {
+      academicYear: year.name,
+      totalStudents,
+      totalStaff,
+      totalSections,
+      pendingLinkRequests,
+      attendanceToday: { present: presentToday, absent: absentToday },
+      fees: {
+        totalBilled,
+        totalCollected,
+        totalDue: Math.max(0, totalBilled - totalCollected),
+      },
+      accounts: {
+        totalIncome,
+        totalExpense,
+        netBalance: totalIncome - totalExpense,
+      },
+      publishedNotices,
+      publishedExams,
+    };
+  }
+
+  // ============================================================
+  // LIVE PARENT & STUDENT PORTAL OVERVIEWS (Scope & Module Gated!)
+  // ============================================================
+  async getParentOverview(user: RequestUser) {
+    if (user.activeRoleCode !== 'PARENT' && user.activeRoleCode !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Parent workspace access only');
+    }
+    const guardian = await this.prisma.guardian.findUnique({
+      where: { userId: user.userId },
+      include: {
+        students: {
+          include: {
+            student: {
+              include: {
+                portalControl: true,
+                authorizedPickups: { where: { isActive: true } },
+                enrollments: {
+                  take: 1,
+                  orderBy: { enrolledAt: 'desc' },
+                  include: { version: true, shift: true, classLevel: true, section: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!guardian) return { children: [], notices: [] };
+
+    const children = await Promise.all(
+      guardian.students.map(async (sg) => {
+        const st = sg.student;
+        const enr = st.enrollments[0];
+        const [attendance, invoices, reports, homework] = await Promise.all([
+          this.getStudentAttendanceSummaryInternal(st.id),
+          sg.canPayFees ? this.listInvoicesForStudentInternal(st.id) : Promise.resolve([]),
+          sg.canViewResults ? this.getStudentPublishedReportsInternal(st.id) : Promise.resolve([]),
+          enr
+            ? this.prisma.homework.findMany({
+                where: { sectionId: enr.sectionId },
+                include: { subject: true },
+                orderBy: { createdAt: 'desc' },
+                take: 5,
+              })
+            : Promise.resolve([]),
+        ]);
+
+        return {
+          studentId: st.id,
+          studentCode: st.studentCode,
+          nameEn: st.nameEn,
+          nameBn: st.nameBn,
+          relation: sg.relation,
+          canManageStudentLogin: sg.canManageStudentLogin,
+          canPayFees: sg.canPayFees,
+          canViewResults: sg.canViewResults,
+          version: enr?.version ?? null,
+          shift: enr?.shift ?? null,
+          classLevel: enr?.classLevel ?? null,
+          section: enr?.section ?? null,
+          rollNumber: enr?.rollNumber ?? null,
+          portalControl: st.portalControl
+            ? {
+                isLoginEnabled: st.portalControl.isLoginEnabled,
+                allowedModules: st.portalControl.allowedModulesJson as StudentPortalModule[],
+                lastLoginAt: st.portalControl.lastLoginAt,
+              }
+            : null,
+          authorizedPickups: st.authorizedPickups,
+          attendance,
+          invoices,
+          reports,
+          homework,
+        };
+      }),
+    );
+
+    const notices = await this.prisma.notice.findMany({
+      where: { isPublished: true, audience: { in: ['PUBLIC', 'ALL_PORTAL'] } },
+      orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
+      take: 6,
+    });
+
+    return { children, notices };
+  }
+
+  async getStudentOverview(user: RequestUser) {
+    const student = await this.prisma.student.findUnique({
+      where: { userId: user.userId },
+      include: {
+        portalControl: true,
+        enrollments: {
+          take: 1,
+          orderBy: { enrolledAt: 'desc' },
+          include: { version: true, classLevel: true, section: true },
+        },
+      },
+    });
+    if (!student || !student.portalControl) {
+      throw new NotFoundException('Student portal profile not found');
+    }
+
+    const allowedModules = (student.portalControl.allowedModulesJson as StudentPortalModule[]) ?? [];
+    const allow = (m: StudentPortalModule) => allowedModules.includes(m);
+    const enr = student.enrollments[0];
+
+    const [homework, attendance, reports, notices] = await Promise.all([
+      allow('HOMEWORK') && enr
+        ? this.prisma.homework.findMany({
+            where: { sectionId: enr.sectionId },
+            include: { subject: true },
+            orderBy: { createdAt: 'desc' },
+            take: 8,
+          })
+        : Promise.resolve([]),
+      allow('ATTENDANCE_BADGES')
+        ? this.getStudentAttendanceSummaryInternal(student.id)
+        : Promise.resolve(null),
+      allow('RESULTS')
+        ? this.getStudentPublishedReportsInternal(student.id)
+        : Promise.resolve([]),
+      allow('NOTICES')
+        ? this.prisma.notice.findMany({
+            where: { isPublished: true, audience: { in: ['PUBLIC', 'ALL_PORTAL'] } },
+            orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
+            take: 5,
+            select: { id: true, titleEn: true, titleBn: true, bodyEn: true, bodyBn: true, publishedAt: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    return {
+      student: {
+        studentCode: student.studentCode,
+        nameEn: student.nameEn,
+        nameBn: student.nameBn,
+        classLevel: enr?.classLevel ?? null,
+        section: enr?.section ?? null,
+        version: enr?.version ?? null,
+        rollNumber: enr?.rollNumber ?? null,
+      },
+      allowedModules,
+      homework,
+      attendance,
+      reports,
+      notices,
+    };
+  }
+
+  // ============================================================
+  // ACADEMICS
+  // ============================================================
+  async getAcademics() {
+    const { campus } = await this.getCampusAndYear();
+    const [years, versions, shifts, classes, sections, subjects] = await Promise.all([
+      this.prisma.academicYear.findMany({
+        where: { campusId: campus.id },
+        orderBy: { year: 'desc' },
+      }),
+      this.prisma.academicVersion.findMany({ orderBy: { code: 'asc' } }),
+      this.prisma.shift.findMany({ orderBy: { startTime: 'asc' } }),
+      this.prisma.classLevel.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.section.findMany({
+        where: { campusId: campus.id },
+        include: {
+          version: true,
+          shift: true,
+          classLevel: true,
+          _count: { select: { enrollments: true } },
+        },
+        orderBy: [{ classLevel: { sortOrder: 'asc' } }, { name: 'asc' }],
+      }),
+      this.prisma.subject.findMany({ orderBy: { code: 'asc' } }),
+    ]);
+    return { years, versions, shifts, classes, sections, subjects };
+  }
+
+  async createSection(body: {
+    versionId: string;
+    shiftId: string;
+    classLevelId: string;
+    name: string;
+    capacity?: number;
+    roomNumber?: string | null;
+  }) {
+    const { campus } = await this.getCampusAndYear();
+    return this.prisma.section.create({
+      data: {
+        campusId: campus.id,
+        versionId: body.versionId,
+        shiftId: body.shiftId,
+        classLevelId: body.classLevelId,
+        name: body.name.trim(),
+        capacity: Number(body.capacity ?? 35),
+        roomNumber: body.roomNumber?.trim() || null,
+      },
+      include: { version: true, shift: true, classLevel: true },
+    });
+  }
+
+  async createSubject(body: {
+    code: string;
+    nameEn: string;
+    nameBn: string;
+    isOptional?: boolean;
+    religion?: string | null;
+  }) {
+    return this.prisma.subject.create({
+      data: {
+        code: body.code.trim().toUpperCase(),
+        nameEn: body.nameEn.trim(),
+        nameBn: body.nameBn.trim(),
+        isOptional: Boolean(body.isOptional),
+        religion: body.religion?.trim() || null,
+      },
+    });
+  }
+
+  // ============================================================
+  // STUDENTS, ADMISSION, EDIT & AUTHORIZED PICKUP
+  // ============================================================
+  async listStudents(
+    user: RequestUser,
+    filters: { sectionId?: string; versionCode?: string; search?: string },
+  ) {
+    const { campus } = await this.getCampusAndYear();
+    const allowedIds = await this.scope.getAllowedStudentIds(user);
+    if (allowedIds !== null && allowedIds.length === 0) return [];
+
+    const search = filters.search?.trim();
+
+    return this.prisma.student.findMany({
+      where: {
+        campusId: campus.id,
+        deletedAt: null,
+        ...(allowedIds !== null ? { id: { in: allowedIds } } : {}),
+        ...(search
+          ? {
+              OR: [
+                { studentCode: { contains: search } },
+                { nameEn: { contains: search } },
+                { nameBn: { contains: search } },
+                { brn: { contains: search } },
+              ],
+            }
+          : {}),
+        ...(filters.sectionId || filters.versionCode
+          ? {
+              enrollments: {
+                some: {
+                  ...(filters.sectionId ? { sectionId: filters.sectionId } : {}),
+                  ...(filters.versionCode ? { version: { code: filters.versionCode } } : {}),
+                },
+              },
+            }
+          : {}),
+      },
+      include: {
+        enrollments: {
+          take: 1,
+          orderBy: { enrolledAt: 'desc' },
+          include: { version: true, shift: true, classLevel: true, section: true },
+        },
+        guardians: {
+          include: { guardian: { select: { id: true, fullName: true, phone: true, email: true } } },
+        },
+        portalControl: { select: { isLoginEnabled: true, lastLoginAt: true } },
+        authorizedPickups: { where: { isActive: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }],
+    });
+  }
+
+  private async generateUniqueStudentCode(year: number, verShort: string): Promise<string> {
+    const prefix = `AIS-${year}-${verShort}-`;
+    const latest = await this.prisma.student.findMany({
+      where: { studentCode: { startsWith: prefix } },
+      select: { studentCode: true },
+      orderBy: { studentCode: 'desc' },
+      take: 25,
+    });
+    let maxSeq = 0;
+    for (const row of latest) {
+      const num = Number(row.studentCode.replace(prefix, ''));
+      if (Number.isFinite(num) && num > maxSeq) maxSeq = num;
+    }
+    return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+  }
+
+  async admitStudent(
+    body: {
+      nameEn: string;
+      nameBn: string;
+      gender: Gender;
+      dateOfBirth: string;
+      brn?: string;
+      bloodGroup?: string;
+      religion?: string;
+      presentAddress?: string;
+      sectionId: string;
+      rollNumber?: number;
+      guardianName: string;
+      guardianPhone: string;
+      guardianRelation?: GuardianRelation;
+    },
+    actorUserId: string,
+  ) {
+    const { campus, year } = await this.getCampusAndYear();
+    const section = await this.prisma.section.findUnique({
+      where: { id: body.sectionId },
+      include: { version: true },
+    });
+    if (!section) throw new NotFoundException('Selected section not found');
+
+    const verShort = section.version.code === 'ENGLISH' ? 'EV' : 'BV';
+    const studentCode = await this.generateUniqueStudentCode(year.year, verShort);
+
+    const partA = crypto.randomBytes(2).toString('hex').toUpperCase();
+    const partB = crypto.randomBytes(2).toString('hex').toUpperCase();
+    const plainClaimCode = `AIS-${partA}-${partB}`;
+    const claimHash = crypto.createHash('sha256').update(plainClaimCode).digest('hex');
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const student = await tx.student.create({
+        data: {
+          campusId: campus.id,
+          studentCode,
+          nameEn: body.nameEn.trim(),
+          nameBn: body.nameBn.trim(),
+          gender: body.gender,
+          dateOfBirth: new Date(`${body.dateOfBirth}T00:00:00.000Z`),
+          brn: body.brn?.trim() || null,
+          bloodGroup: body.bloodGroup?.trim() || null,
+          religion: body.religion?.trim() || null,
+          presentAddress: body.presentAddress?.trim() || null,
+          admissionDate: new Date(),
+        },
+      });
+
+      await tx.studentEnrollment.create({
+        data: {
+          studentId: student.id,
+          academicYearId: year.id,
+          versionId: section.versionId,
+          shiftId: section.shiftId,
+          classLevelId: section.classLevelId,
+          sectionId: section.id,
+          rollNumber: body.rollNumber ? Number(body.rollNumber) : null,
+        },
+      });
+
+      const guardian = await tx.guardian.create({
+        data: {
+          fullName: body.guardianName.trim(),
+          phone: body.guardianPhone.trim(),
+        },
+      });
+
+      await tx.studentGuardian.create({
+        data: {
+          studentId: student.id,
+          guardianId: guardian.id,
+          relation: body.guardianRelation ?? 'FATHER',
+          isPrimary: true,
+          isAuthorizedPickup: true,
+          canManageStudentLogin: true,
+        },
+      });
+
+      await tx.studentPortalControl.create({
+        data: {
+          studentId: student.id,
+          isLoginEnabled: false,
+          allowedModulesJson: ['MY_DAY', 'HOMEWORK', 'STUDY_MATERIALS', 'ATTENDANCE_BADGES', 'NOTICES'],
+        },
+      });
+
+      await tx.parentClaimCode.create({
+        data: {
+          studentId: student.id,
+          codeHash: claimHash,
+          hint: `AIS-****-${partB.slice(-2)}`,
+          expiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
+          createdBy: actorUserId,
+        },
+      });
+
+      return student;
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'STUDENT_ADMITTED',
+      targetType: 'Student',
+      targetId: created.id,
+      afterJson: { studentCode, nameEn: created.nameEn, sectionId: section.id },
+    });
+
+    return { student: created, claimCode: plainClaimCode };
+  }
+
+  async updateStudent(
+    id: string,
+    body: {
+      nameEn?: string;
+      nameBn?: string;
+      gender?: Gender;
+      dateOfBirth?: string;
+      brn?: string | null;
+      bloodGroup?: string | null;
+      religion?: string | null;
+      presentAddress?: string | null;
+      medicalNotes?: string | null;
+    },
+    actorUserId: string,
+  ) {
+    const existing = await this.prisma.student.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Student not found');
+
+    const updated = await this.prisma.student.update({
+      where: { id },
+      data: {
+        ...(body.nameEn ? { nameEn: body.nameEn.trim() } : {}),
+        ...(body.nameBn ? { nameBn: body.nameBn.trim() } : {}),
+        ...(body.gender ? { gender: body.gender } : {}),
+        ...(body.dateOfBirth ? { dateOfBirth: new Date(`${body.dateOfBirth}T00:00:00.000Z`) } : {}),
+        ...(body.brn !== undefined ? { brn: body.brn?.trim() || null } : {}),
+        ...(body.bloodGroup !== undefined ? { bloodGroup: body.bloodGroup?.trim() || null } : {}),
+        ...(body.religion !== undefined ? { religion: body.religion?.trim() || null } : {}),
+        ...(body.presentAddress !== undefined ? { presentAddress: body.presentAddress?.trim() || null } : {}),
+        ...(body.medicalNotes !== undefined ? { medicalNotes: body.medicalNotes?.trim() || null } : {}),
+      },
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'STUDENT_UPDATED',
+      targetType: 'Student',
+      targetId: id,
+      beforeJson: { nameEn: existing.nameEn, brn: existing.brn },
+      afterJson: { nameEn: updated.nameEn, brn: updated.brn },
+    });
+    return updated;
+  }
+
+  async deleteStudent(id: string, actorUserId: string) {
+    await this.prisma.student.update({
+      where: { id },
+      data: { deletedAt: new Date(), isActive: false },
+    });
+    await this.audit.log({
+      actorUserId,
+      action: 'STUDENT_ARCHIVED',
+      targetType: 'Student',
+      targetId: id,
+    });
+    return { ok: true };
+  }
+
+  // Authorized Pickup & Gate Verification
+  async listPickups(user: RequestUser, studentId: string) {
+    await this.scope.assertStudentAccess(user, studentId);
+    return this.prisma.authorizedPickup.findMany({
+      where: { studentId, isActive: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async createPickup(
+    studentId: string,
+    body: { fullName: string; relation: string; phone: string; nid?: string },
+    actorUserId: string,
+  ) {
+    const student = await this.prisma.student.findUnique({ where: { id: studentId } });
+    if (!student) throw new NotFoundException('Student not found');
+    const qrToken = `AIS-PK-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const row = await this.prisma.authorizedPickup.create({
+      data: {
+        studentId,
+        fullName: body.fullName.trim(),
+        relation: body.relation.trim(),
+        phone: body.phone.trim(),
+        nid: body.nid?.trim() || null,
+        qrToken,
+      },
+    });
+    await this.audit.log({
+      actorUserId,
+      action: 'PICKUP_PERSON_ADDED',
+      targetType: 'AuthorizedPickup',
+      targetId: row.id,
+      afterJson: { studentId, fullName: row.fullName, qrToken },
+    });
+    return row;
+  }
+
+  async deletePickup(pickupId: string, actorUserId: string) {
+    await this.prisma.authorizedPickup.update({
+      where: { id: pickupId },
+      data: { isActive: false },
+    });
+    await this.audit.log({
+      actorUserId,
+      action: 'PICKUP_PERSON_REVOKED',
+      targetType: 'AuthorizedPickup',
+      targetId: pickupId,
+    });
+    return { ok: true };
+  }
+
+  async verifyPickupQr(qrToken: string) {
+    const token = qrToken.trim().toUpperCase();
+    const record = await this.prisma.authorizedPickup.findUnique({
+      where: { qrToken: token },
+      include: {
+        student: {
+          include: {
+            enrollments: {
+              take: 1,
+              orderBy: { enrolledAt: 'desc' },
+              include: { classLevel: true, section: true, version: true },
+            },
+          },
+        },
+      },
+    });
+    if (!record || !record.isActive || !record.student.isActive || record.student.deletedAt) {
+      return { valid: false, message: 'Pickup pass is invalid, revoked, or expired.' };
+    }
+    const enr = record.student.enrollments[0];
+    return {
+      valid: true,
+      pickupPerson: {
+        fullName: record.fullName,
+        relation: record.relation,
+        phone: record.phone,
+        qrToken: record.qrToken,
+      },
+      student: {
+        studentCode: record.student.studentCode,
+        nameEn: record.student.nameEn,
+        nameBn: record.student.nameBn,
+        classNameEn: enr?.classLevel.nameEn ?? '',
+        sectionName: enr?.section.name ?? '',
+        versionCode: enr?.version.code ?? '',
+      },
+    };
+  }
+
+  // ============================================================
+  // ATTENDANCE (Scope-checked!)
+  // ============================================================
+  async getAttendanceSheet(user: RequestUser, sectionId: string, dateStr: string) {
+    await this.scope.assertSectionAccess(user, sectionId);
+    const date = new Date(`${dateStr}T00:00:00.000Z`);
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: { sectionId, status: 'ACTIVE', student: { deletedAt: null } },
+      include: {
+        student: { select: { id: true, studentCode: true, nameEn: true, nameBn: true } },
+      },
+      orderBy: [{ rollNumber: 'asc' }, { student: { nameEn: 'asc' } }],
+    });
+
+    const records = await this.prisma.studentAttendance.findMany({
+      where: { sectionId, date },
+    });
+    const byStudent = new Map(records.map((r) => [r.studentId, r]));
+
+    return enrollments.map((e) => {
+      const rec = byStudent.get(e.studentId);
+      return {
+        studentId: e.studentId,
+        studentCode: e.student.studentCode,
+        nameEn: e.student.nameEn,
+        nameBn: e.student.nameBn,
+        rollNumber: e.rollNumber,
+        status: rec?.status ?? 'PRESENT',
+        remark: rec?.remark ?? '',
+      };
+    });
+  }
+
+  async saveAttendanceBulk(
+    user: RequestUser,
+    body: {
+      sectionId: string;
+      date: string;
+      items: Array<{ studentId: string; status: AttendanceStatus; remark?: string | null }>;
+    },
+  ) {
+    await this.scope.assertSectionAccess(user, body.sectionId);
+    const date = new Date(`${body.date}T00:00:00.000Z`);
+    await this.prisma.$transaction(
+      body.items.map((item) =>
+        this.prisma.studentAttendance.upsert({
+          where: { studentId_date: { studentId: item.studentId, date } },
+          update: { status: item.status, remark: item.remark || null, markedById: user.userId },
+          create: {
+            studentId: item.studentId,
+            sectionId: body.sectionId,
+            date,
+            status: item.status,
+            remark: item.remark || null,
+            markedById: user.userId,
+          },
+        }),
+      ),
+    );
+    return { saved: body.items.length, date: body.date };
+  }
+
+  async getStudentAttendanceSummary(user: RequestUser, studentId: string) {
+    await this.scope.assertStudentAccess(user, studentId);
+    return this.getStudentAttendanceSummaryInternal(studentId);
+  }
+
+  private async getStudentAttendanceSummaryInternal(studentId: string) {
+    const records = await this.prisma.studentAttendance.findMany({
+      where: { studentId },
+      orderBy: { date: 'desc' },
+      take: 30,
+    });
+    const counts = { PRESENT: 0, ABSENT: 0, LATE: 0, LEAVE: 0 };
+    for (const r of records) counts[r.status]++;
+    return { counts, recent: records };
+  }
+
+  // ============================================================
+  // DIGITAL DIARY / HOMEWORK (Scope-checked!)
+  // ============================================================
+  async listHomework(user: RequestUser, sectionId?: string) {
+    const allowedSections = await this.scope.getAllowedSectionIds(user);
+    if (sectionId) {
+      await this.scope.assertSectionAccess(user, sectionId);
+    } else if (allowedSections !== null && allowedSections.length === 0) {
+      return [];
+    }
+
+    return this.prisma.homework.findMany({
+      where: sectionId
+        ? { sectionId }
+        : allowedSections !== null
+          ? { sectionId: { in: allowedSections } }
+          : undefined,
+      include: {
+        section: { include: { classLevel: true, version: true } },
+        subject: true,
+        author: { select: { fullName: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+  }
+
+  async createHomework(
+    user: RequestUser,
+    body: {
+      sectionId: string;
+      subjectId?: string | null;
+      titleEn: string;
+      titleBn: string;
+      bodyEn: string;
+      bodyBn: string;
+      dueDate?: string | null;
+    },
+  ) {
+    await this.scope.assertSectionAccess(user, body.sectionId);
+    return this.prisma.homework.create({
+      data: {
+        sectionId: body.sectionId,
+        subjectId: body.subjectId || null,
+        authorId: user.userId,
+        titleEn: body.titleEn.trim(),
+        titleBn: body.titleBn.trim(),
+        bodyEn: body.bodyEn.trim(),
+        bodyBn: body.bodyBn.trim(),
+        dueDate: body.dueDate ? new Date(`${body.dueDate}T00:00:00.000Z`) : null,
+      },
+    });
+  }
+
+  async deleteHomework(user: RequestUser, id: string) {
+    const hw = await this.prisma.homework.findUnique({ where: { id } });
+    if (!hw) throw new NotFoundException('Homework not found');
+    await this.scope.assertSectionAccess(user, hw.sectionId);
+    await this.prisma.homework.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  // ============================================================
+  // NOTICE BOARD CMS
+  // ============================================================
+  async listAllNotices() {
+    const { campus } = await this.getCampusAndYear();
+    return this.prisma.notice.findMany({
+      where: { campusId: campus.id },
+      orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  async createNotice(
+    body: {
+      titleEn: string;
+      titleBn: string;
+      bodyEn: string;
+      bodyBn: string;
+      audience: 'PUBLIC' | 'ALL_PORTAL' | 'STAFF';
+      isPinned?: boolean;
+      isPublished?: boolean;
+    },
+    actorUserId: string,
+  ) {
+    const { campus } = await this.getCampusAndYear();
+    const baseSlug = body.titleEn
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 60);
+    const slug = `${baseSlug || 'notice'}-${Date.now().toString(36)}`;
+
+    return this.prisma.notice.create({
+      data: {
+        campusId: campus.id,
+        authorId: actorUserId,
+        slug,
+        titleEn: body.titleEn.trim(),
+        titleBn: body.titleBn.trim(),
+        bodyEn: body.bodyEn.trim(),
+        bodyBn: body.bodyBn.trim(),
+        audience: body.audience,
+        isPinned: Boolean(body.isPinned),
+        isPublished: body.isPublished ?? true,
+        publishedAt: body.isPublished === false ? null : new Date(),
+      },
+    });
+  }
+
+  async deleteNotice(id: string) {
+    await this.prisma.notice.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  // ============================================================
+  // FEES, INVOICING, SAFE PAYMENT & AUDITABLE VOID/REVERSAL
+  // ============================================================
+  async listInvoices(user: RequestUser, filters: { status?: string; studentId?: string }) {
+    const allowedIds = await this.scope.getAllowedStudentIds(user);
+    if (filters.studentId) {
+      await this.scope.assertStudentAccess(user, filters.studentId);
+    } else if (allowedIds !== null && allowedIds.length === 0) {
+      return [];
+    }
+
+    const { campus } = await this.getCampusAndYear();
+    const rows = await this.prisma.feeInvoice.findMany({
+      where: {
+        campusId: campus.id,
+        ...(filters.status
+          ? { status: filters.status as 'UNPAID' | 'PARTIAL' | 'PAID' | 'VOID' }
+          : {}),
+        ...(filters.studentId
+          ? { studentId: filters.studentId }
+          : allowedIds !== null
+            ? { studentId: { in: allowedIds } }
+            : {}),
+      },
+      include: {
+        student: {
+          select: {
+            id: true,
+            studentCode: true,
+            nameEn: true,
+            nameBn: true,
+            enrollments: {
+              take: 1,
+              orderBy: { enrolledAt: 'desc' },
+              include: { classLevel: true, version: true, section: true },
+            },
+          },
+        },
+        payments: { orderBy: { paidAt: 'desc' } },
+      },
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+    });
+
+    return rows.map((r) => ({
+      ...r,
+      amountDue: Number(r.amountDue),
+      discount: Number(r.discount),
+      amountPaid: Number(r.amountPaid),
+      balance: Math.max(0, Number(r.amountDue) - Number(r.discount) - Number(r.amountPaid)),
+      payments: r.payments.map((p) => ({ ...p, amount: Number(p.amount) })),
+    }));
+  }
+
+  private async listInvoicesForStudentInternal(studentId: string) {
+    const rows = await this.prisma.feeInvoice.findMany({
+      where: { studentId },
+      include: { payments: { where: { voidedAt: null }, orderBy: { paidAt: 'desc' } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      invoiceNo: r.invoiceNo,
+      title: r.title,
+      billingPeriod: r.billingPeriod,
+      amountDue: Number(r.amountDue),
+      discount: Number(r.discount),
+      amountPaid: Number(r.amountPaid),
+      balance: Math.max(0, Number(r.amountDue) - Number(r.discount) - Number(r.amountPaid)),
+      status: r.status,
+      payments: r.payments.map((p) => ({
+        receiptNo: p.receiptNo,
+        amount: Number(p.amount),
+        method: p.method,
+        paidAt: p.paidAt,
+      })),
+    }));
+  }
+
+  async generateSectionInvoices(
+    body: {
+      sectionId: string;
+      title: string;
+      billingPeriod: string;
+      amountDue: number;
+      discount?: number;
+      dueDate?: string | null;
+    },
+    actorUserId: string,
+  ) {
+    const { campus } = await this.getCampusAndYear();
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: { sectionId: body.sectionId, status: 'ACTIVE', student: { deletedAt: null } },
+      select: { studentId: true },
+    });
+
+    let created = 0;
+    let skipped = 0;
+    for (const e of enrollments) {
+      const exists = await this.prisma.feeInvoice.findFirst({
+        where: {
+          studentId: e.studentId,
+          billingPeriod: body.billingPeriod,
+          title: body.title.trim(),
+        },
+      });
+      if (exists) {
+        skipped++;
+        continue;
+      }
+      const invoiceNo = `AIS-INV-${body.billingPeriod.replace('-', '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      await this.prisma.feeInvoice.create({
+        data: {
+          campusId: campus.id,
+          studentId: e.studentId,
+          invoiceNo,
+          title: body.title.trim(),
+          billingPeriod: body.billingPeriod,
+          amountDue: body.amountDue,
+          discount: body.discount ?? 0,
+          dueDate: body.dueDate ? new Date(`${body.dueDate}T00:00:00.000Z`) : null,
+        },
+      });
+      created++;
+    }
+
+    await this.audit.log({
+      actorUserId,
+      action: 'SECTION_INVOICES_GENERATED',
+      targetType: 'Section',
+      targetId: body.sectionId,
+      afterJson: { title: body.title, created, skipped },
+    });
+
+    return { created, skipped };
+  }
+
+  async collectPayment(
+    body: {
+      invoiceId: string;
+      amount: number;
+      method: PaymentMethod;
+      txReference?: string | null;
+      note?: string | null;
+    },
+    actorUserId: string,
+  ) {
+    const amt = Number(body.amount);
+    if (amt <= 0) throw new BadRequestException('Payment amount must be greater than zero');
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const inv = await tx.feeInvoice.findUnique({
+        where: { id: body.invoiceId },
+        include: { student: true },
+      });
+      if (!inv) throw new NotFoundException('Invoice not found');
+      if (inv.status === 'VOID') throw new BadRequestException('Cannot collect payment on a voided invoice');
+
+      const netDue = Number(inv.amountDue) - Number(inv.discount);
+      const balance = Math.max(0, netDue - Number(inv.amountPaid));
+      // P0 Overpayment guard
+      if (amt > balance) {
+        throw new BadRequestException(
+          `Payment (৳${amt}) exceeds remaining balance (৳${balance}).`,
+        );
+      }
+
+      const nextPaid = Number(inv.amountPaid) + amt;
+      const status = nextPaid >= netDue ? 'PAID' : 'PARTIAL';
+      const receiptNo = `AIS-RCP-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+      const payment = await tx.feePayment.create({
+        data: {
+          invoiceId: inv.id,
+          receiptNo,
+          amount: amt,
+          method: body.method,
+          txReference: body.txReference?.trim() || null,
+          note: body.note?.trim() || null,
+          collectedById: actorUserId,
+        },
+      });
+
+      const updatedInv = await tx.feeInvoice.update({
+        where: { id: inv.id },
+        data: { amountPaid: nextPaid, status },
+      });
+
+      await tx.cashbookEntry.create({
+        data: {
+          campusId: inv.campusId,
+          type: 'INCOME',
+          category: 'Student Fees',
+          title: `${inv.title} — ${inv.student.nameEn} (${receiptNo})`,
+          amount: amt,
+          method: body.method,
+          entryDate: new Date(),
+          note: body.txReference?.trim() || null,
+          recordedById: actorUserId,
+        },
+      });
+
+      return { payment: { ...payment, amount: Number(payment.amount) }, invoice: updatedInv };
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'FEE_PAYMENT_COLLECTED',
+      targetType: 'FeePayment',
+      targetId: result.payment.id,
+      afterJson: { receiptNo: result.payment.receiptNo, amount: amt, method: body.method },
+    });
+
+    return result;
+  }
+
+  /** Auditable Receipt Void / Reversal — NEVER hard-deletes paid receipts! */
+  async voidPayment(paymentId: string, reason: string, actorUserId: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const payment = await tx.feePayment.findUnique({
+        where: { id: paymentId },
+        include: { invoice: { include: { student: true } } },
+      });
+      if (!payment) throw new NotFoundException('Payment receipt not found');
+      if (payment.voidedAt) throw new BadRequestException('This receipt is already voided');
+
+      const amt = Number(payment.amount);
+      await tx.feePayment.update({
+        where: { id: paymentId },
+        data: { voidedAt: new Date(), voidReason: reason.trim(), voidedById: actorUserId },
+      });
+
+      const inv = payment.invoice;
+      const nextPaid = Math.max(0, Number(inv.amountPaid) - amt);
+      const netDue = Number(inv.amountDue) - Number(inv.discount);
+      const nextStatus = nextPaid <= 0 ? 'UNPAID' : nextPaid >= netDue ? 'PAID' : 'PARTIAL';
+
+      const updatedInv = await tx.feeInvoice.update({
+        where: { id: inv.id },
+        data: { amountPaid: nextPaid, status: nextStatus },
+      });
+
+      // Post counter-entry in Cashbook so ledger stays balanced & auditable
+      await tx.cashbookEntry.create({
+        data: {
+          campusId: inv.campusId,
+          type: 'EXPENSE',
+          category: 'Receipt Reversal',
+          title: `VOID ${payment.receiptNo} — ${inv.student.nameEn}`,
+          amount: amt,
+          method: payment.method,
+          entryDate: new Date(),
+          note: `Reversal reason: ${reason.trim()}`,
+          recordedById: actorUserId,
+        },
+      });
+
+      return { receiptNo: payment.receiptNo, reversedAmount: amt, newInvoiceStatus: updatedInv.status };
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'FEE_PAYMENT_VOIDED',
+      targetType: 'FeePayment',
+      targetId: paymentId,
+      afterJson: { ...result, reason },
+    });
+
+    return result;
+  }
+
+  // ============================================================
+  // ACCOUNTS CASHBOOK (Income & Expense)
+  // ============================================================
+  async listCashbook() {
+    const { campus } = await this.getCampusAndYear();
+    const entries = await this.prisma.cashbookEntry.findMany({
+      where: { campusId: campus.id },
+      orderBy: [{ entryDate: 'desc' }, { createdAt: 'desc' }],
+      include: { recordedBy: { select: { fullName: true } } },
+    });
+    const normalized = entries.map((e) => ({ ...e, amount: Number(e.amount) }));
+    const totalIncome = normalized
+      .filter((e) => e.type === 'INCOME')
+      .reduce((s, e) => s + e.amount, 0);
+    const totalExpense = normalized
+      .filter((e) => e.type === 'EXPENSE')
+      .reduce((s, e) => s + e.amount, 0);
+    return {
+      summary: { totalIncome, totalExpense, netBalance: totalIncome - totalExpense },
+      entries: normalized,
+    };
+  }
+
+  async createCashbookEntry(
+    body: {
+      type: CashbookType;
+      category: string;
+      title: string;
+      amount: number;
+      method: PaymentMethod;
+      entryDate: string;
+      note?: string | null;
+    },
+    actorUserId: string,
+  ) {
+    const { campus } = await this.getCampusAndYear();
+    const row = await this.prisma.cashbookEntry.create({
+      data: {
+        campusId: campus.id,
+        type: body.type,
+        category: body.category.trim(),
+        title: body.title.trim(),
+        amount: body.amount,
+        method: body.method,
+        entryDate: new Date(`${body.entryDate}T00:00:00.000Z`),
+        note: body.note?.trim() || null,
+        recordedById: actorUserId,
+      },
+    });
+    return { ...row, amount: Number(row.amount) };
+  }
+
+  async deleteCashbookEntry(id: string) {
+    await this.prisma.cashbookEntry.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  // ============================================================
+  // EXAMS, MARKS & BD GPA 5.0 REPORT CARDS (Scope-checked!)
+  // ============================================================
+  async listExams() {
+    const { campus } = await this.getCampusAndYear();
+    return this.prisma.exam.findMany({
+      where: { campusId: campus.id },
+      include: { _count: { select: { marks: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async createExam(body: {
+    nameEn: string;
+    nameBn: string;
+    termCode: string;
+    startDate?: string | null;
+  }) {
+    const { campus, year } = await this.getCampusAndYear();
+    return this.prisma.exam.create({
+      data: {
+        campusId: campus.id,
+        academicYearId: year.id,
+        nameEn: body.nameEn.trim(),
+        nameBn: body.nameBn.trim(),
+        termCode: body.termCode.trim().toUpperCase(),
+        startDate: body.startDate ? new Date(`${body.startDate}T00:00:00.000Z`) : null,
+      },
+    });
+  }
+
+  async toggleExamPublish(id: string, isPublished: boolean, actorUserId: string) {
+    const updated = await this.prisma.exam.update({
+      where: { id },
+      data: { isPublished },
+    });
+    await this.audit.log({
+      actorUserId,
+      action: isPublished ? 'EXAM_RESULT_PUBLISHED' : 'EXAM_RESULT_UNPUBLISHED',
+      targetType: 'Exam',
+      targetId: id,
+    });
+    return updated;
+  }
+
+  async getExamMarksSheet(
+    user: RequestUser,
+    examId: string,
+    sectionId: string,
+    subjectId: string,
+  ) {
+    await this.scope.assertSectionAccess(user, sectionId);
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: { sectionId, status: 'ACTIVE', student: { deletedAt: null } },
+      include: {
+        student: { select: { id: true, studentCode: true, nameEn: true, nameBn: true } },
+      },
+      orderBy: [{ rollNumber: 'asc' }, { student: { nameEn: 'asc' } }],
+    });
+    const marks = await this.prisma.examMark.findMany({
+      where: { examId, sectionId, subjectId },
+    });
+    const byStudent = new Map(marks.map((m) => [m.studentId, m]));
+
+    return enrollments.map((e) => {
+      const m = byStudent.get(e.studentId);
+      return {
+        studentId: e.studentId,
+        studentCode: e.student.studentCode,
+        nameEn: e.student.nameEn,
+        nameBn: e.student.nameBn,
+        rollNumber: e.rollNumber,
+        writtenMarks: m ? Number(m.writtenMarks) : 0,
+        oralMarks: m ? Number(m.oralMarks) : 0,
+        ctMarks: m ? Number(m.ctMarks) : 0,
+        totalMarks: m ? Number(m.totalMarks) : 0,
+        fullMarks: m ? Number(m.fullMarks) : 100,
+        grade: m?.grade ?? '—',
+        gpa: m ? Number(m.gpa) : 0,
+      };
+    });
+  }
+
+  async saveMarksBulk(
+    user: RequestUser,
+    body: {
+      examId: string;
+      sectionId: string;
+      subjectId: string;
+      fullMarks?: number;
+      items: Array<{
+        studentId: string;
+        writtenMarks: number;
+        oralMarks: number;
+        ctMarks: number;
+        remark?: string | null;
+      }>;
+    },
+  ) {
+    await this.scope.assertSectionAccess(user, body.sectionId);
+    const fullMarks = Number(body.fullMarks ?? 100);
+    await this.prisma.$transaction(
+      body.items.map((it) => {
+        const total = Number(it.writtenMarks) + Number(it.oralMarks) + Number(it.ctMarks);
+        const { grade, gpa } = calculateBdGrade(total, fullMarks);
+        return this.prisma.examMark.upsert({
+          where: {
+            examId_studentId_subjectId: {
+              examId: body.examId,
+              studentId: it.studentId,
+              subjectId: body.subjectId,
+            },
+          },
+          update: {
+            writtenMarks: it.writtenMarks,
+            oralMarks: it.oralMarks,
+            ctMarks: it.ctMarks,
+            totalMarks: total,
+            fullMarks,
+            grade,
+            gpa,
+            remark: it.remark || null,
+          },
+          create: {
+            examId: body.examId,
+            studentId: it.studentId,
+            sectionId: body.sectionId,
+            subjectId: body.subjectId,
+            writtenMarks: it.writtenMarks,
+            oralMarks: it.oralMarks,
+            ctMarks: it.ctMarks,
+            totalMarks: total,
+            fullMarks,
+            grade,
+            gpa,
+            remark: it.remark || null,
+          },
+        });
+      }),
+    );
+    return { saved: body.items.length };
+  }
+
+  async getStudentPublishedReports(user: RequestUser, studentId: string) {
+    await this.scope.assertStudentAccess(user, studentId);
+    return this.getStudentPublishedReportsInternal(studentId);
+  }
+
+  private async getStudentPublishedReportsInternal(studentId: string) {
+    const marks = await this.prisma.examMark.findMany({
+      where: { studentId, exam: { isPublished: true } },
+      include: { exam: true, subject: true },
+      orderBy: [{ exam: { createdAt: 'desc' } }, { subject: { code: 'asc' } }],
+    });
+
+    const grouped = new Map<
+      string,
+      {
+        examId: string;
+        examNameEn: string;
+        examNameBn: string;
+        subjects: Array<{
+          subjectNameEn: string;
+          subjectNameBn: string;
+          writtenMarks: number;
+          oralMarks: number;
+          ctMarks: number;
+          totalMarks: number;
+          fullMarks: number;
+          grade: string;
+          gpa: number;
+        }>;
+        averageGpa: number;
+        failed: boolean;
+      }
+    >();
+
+    for (const m of marks) {
+      let g = grouped.get(m.examId);
+      if (!g) {
+        g = {
+          examId: m.examId,
+          examNameEn: m.exam.nameEn,
+          examNameBn: m.exam.nameBn,
+          subjects: [],
+          averageGpa: 0,
+          failed: false,
+        };
+        grouped.set(m.examId, g);
+      }
+      g.subjects.push({
+        subjectNameEn: m.subject.nameEn,
+        subjectNameBn: m.subject.nameBn,
+        writtenMarks: Number(m.writtenMarks),
+        oralMarks: Number(m.oralMarks),
+        ctMarks: Number(m.ctMarks),
+        totalMarks: Number(m.totalMarks),
+        fullMarks: Number(m.fullMarks),
+        grade: m.grade,
+        gpa: Number(m.gpa),
+      });
+      if (m.grade === 'F') g.failed = true;
+    }
+
+    return Array.from(grouped.values()).map((g) => ({
+      ...g,
+      averageGpa:
+        g.failed || g.subjects.length === 0
+          ? 0
+          : Number(
+              (g.subjects.reduce((acc, s) => acc + s.gpa, 0) / g.subjects.length).toFixed(2),
+            ),
+    }));
+  }
+
+  // ============================================================
+  // HR / STAFF DIRECTORY
+  // ============================================================
+  async listStaff() {
+    const { campus } = await this.getCampusAndYear();
+    return this.prisma.user.findMany({
+      where: { campusId: campus.id, accountType: 'STAFF', deletedAt: null },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        isActive: true,
+        lastLoginAt: true,
+        userRoles: { include: { role: { select: { code: true, nameEn: true, nameBn: true } } } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async createStaff(
+    body: {
+      fullName: string;
+      email?: string;
+      phone?: string;
+      password: string;
+      roleCode: string;
+    },
+    actorUserId: string,
+  ) {
+    if (body.roleCode === 'SUPER_ADMIN') {
+      throw new ForbiddenException('Cannot assign SUPER_ADMIN from HR screen');
+    }
+    const { campus } = await this.getCampusAndYear();
+    const email = body.email?.trim().toLowerCase() || null;
+    const phone = body.phone?.trim() || null;
+    if (!email && !phone) throw new BadRequestException('Email or phone is required');
+
+    if (email) {
+      const ex = await this.prisma.user.findUnique({ where: { email } });
+      if (ex) throw new ConflictException('Email already registered');
+    }
+    if (phone) {
+      const ex = await this.prisma.user.findUnique({ where: { phone } });
+      if (ex) throw new ConflictException('Phone already registered');
+    }
+
+    const role = await this.prisma.role.findUnique({ where: { code: body.roleCode } });
+    if (!role) throw new NotFoundException(`Role ${body.roleCode} not found`);
+
+    const passwordHash = await bcrypt.hash(body.password, 10);
+    const created = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          campusId: campus.id,
+          accountType: 'STAFF',
+          fullName: body.fullName.trim(),
+          email,
+          phone,
+          passwordHash,
+        },
+      });
+      await tx.userRole.create({
+        data: { userId: user.id, roleId: role.id, isDefault: true, assignedBy: actorUserId },
+      });
+      return user;
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'STAFF_CREATED',
+      targetType: 'User',
+      targetId: created.id,
+      afterJson: { fullName: created.fullName, roleCode: body.roleCode },
+    });
+
+    return { id: created.id, fullName: created.fullName, email, phone, roleCode: body.roleCode };
+  }
+}
