@@ -110,12 +110,18 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold">
             <Users className="h-6 w-6 text-brand-600" />
-            {isBn ? 'শিক্ষার্থী তালিকা ও নতুন ভর্তি' : 'Student Directory & Admission'}
+            {canCreate
+              ? (isBn ? 'শিক্ষার্থী তালিকা ও নতুন ভর্তি' : 'Student Directory & Admission')
+              : (isBn ? 'শিক্ষার্থী তালিকা' : 'Student Directory')}
           </h1>
           <p className="text-xs text-muted sm:text-sm">
-            {isBn
-              ? 'নতুন ভর্তি করলেই অটো Student ID এবং অভিভাবকের One-Time Claim Code তৈরি হবে।'
-              : 'Admit students with auto-generated IDs & printable Parent Claim Codes.'}
+            {canCreate || canGenClaim
+              ? (isBn
+                  ? 'নতুন ভর্তি করলেই অটো Student ID এবং অভিভাবকের One-Time Claim Code তৈরি হবে।'
+                  : 'Admit students with auto-generated IDs & printable Parent Claim Codes.')
+              : (isBn
+                  ? 'আপনার নির্ধারিত শ্রেণি ও শাখার শিক্ষার্থীদের তালিকা দেখুন।'
+                  : 'View students enrolled in your assigned class sections.')}
           </p>
         </div>
         {canCreate && (

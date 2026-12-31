@@ -141,11 +141,11 @@ npm run dev:web
 | Role | Name | Email / ID | Phone | Password / PIN | Default Workspace |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Super Admin / Owner** | AIS Super Admin | `admin@ais.edu.bd` | `01700000001` | `Admin@1234` | `/en/portal/admin` — Locked full access (all permissions) |
-| **Principal** | Dr. Mahmudul Hasan | `principal@ais.edu.bd` | `01744000001` | `Principal@1234` | `/en/portal/admin` — Academic & executive oversight |
+| **Principal** | Dr. Farzana Hossain | `principal@ais.edu.bd` | `01744000001` | `Principal@1234` | `/en/portal/admin` — Academic & executive oversight |
 | **Class Teacher** | Ms. Nusrat Jahan | `teacher@ais.edu.bd` | `01722000001` | `Teacher@1234` | `/en/portal/teacher` — Scoped to *Class 3 (Shapla, BV)* |
 | **Accountant** | Mr. Rafiqul Islam | `accountant@ais.edu.bd` | `01733000001` | `Account@1234` | `/en/portal/fees` — Invoices, dual-copy receipts, cashbook & payroll prep |
-| **Office Clerk** | Ms. Farhana Akter | `office@ais.edu.bd` | `01755000001` | `Office@1234` | `/en/portal/admin/students` — Admissions, student profiles & inquiries |
-| **Gate / Support Staff** | Mr. Kamal Hossain | `gate@ais.edu.bd` | `01766000001` | `Gate@1234` | `/en/portal/gate` — Authorized pickup QR verification |
+| **Office Clerk** | Md. Tanvir Alam | `office@ais.edu.bd` | `01755000001` | `Office@1234` | `/en/portal/admin/students` — Admissions, student profiles & inquiries |
+| **Gate / Support Staff** | Md. Jalal Uddin | `gate@ais.edu.bd` | `01766000001` | `Gate@1234` | `/en/portal/gate` — Authorized pickup QR verification |
 | **Parent / Guardian** | Md. Karim Rahman | `parent@ais.edu.bd` | `01711000001` | `Parent@1234` | `/en/portal/parent` — Live overview for 2 children + **Parent Control** |
 | **Student (Kids Portal)** | Tasnim Rahman | `AIS-2027-BV-301` | — | PIN: `1234` | `/en/portal/student` — Live parent-controlled kids portal (**Student (PIN)** tab) |
 
