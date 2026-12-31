@@ -1,0 +1,266 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  BookOpen,
+  ChevronDown,
+  GraduationCap,
+  KeyRound,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import type { Locale, MenuTreeNode } from '@ais/shared';
+import { getMessages } from '@ais/shared';
+import { useAuth } from './auth-provider';
+import { ThemeToggle } from './theme-toggle';
+import { LangToggle } from './lang-toggle';
+
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  BookOpen,
+  LayoutDashboard,
+  Users,
+  ShieldCheck,
+  Sparkles,
+  GraduationCap,
+  UserCheck,
+  Lock,
+  KeyRound,
+};
+
+function MenuIcon({ name, className }: { name: string | null; className?: string }) {
+  const Icon = (name && ICON_MAP[name]) || LayoutDashboard;
+  return <Icon className={className} />;
+}
+
+export function PortalShell({
+  locale,
+  children,
+}: {
+  locale: Locale;
+  children: React.ReactNode;
+}) {
+  const { me, loading, logout, switchRole } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const pathname = usePathname() || '';
+  const router = useRouter();
+  const t = getMessages(locale);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />
+          <p className="text-sm text-muted">
+            {locale === 'bn' ? 'লোড হচ্ছে...' : 'Loading workspace...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!me) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border surface p-8 text-center shadow-soft">
+          <GraduationCap className="mx-auto h-10 w-10 text-brand-600" />
+          <h1 className="mt-4 text-xl font-bold">
+            {locale === 'bn' ? 'লগইন প্রয়োজন' : 'Sign in required'}
+          </h1>
+          <p className="mt-2 text-sm text-muted">
+            {locale === 'bn'
+              ? 'পোর্টালে প্রবেশ করতে আপনার অ্যাকাউন্টে লগইন করুন।'
+              : 'Please sign in to access your school portal workspace.'}
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Link
+              href={`/${locale}/login`}
+              className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
+            >
+              {t.nav.portalLogin}
+            </Link>
+            <Link
+              href={`/${locale}`}
+              className="rounded-xl border surface px-5 py-2.5 text-sm font-semibold"
+            >
+              {t.nav.home}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const renderMenuNode = (node: MenuTreeNode) => {
+    const label = locale === 'bn' ? node.labelBn : node.labelEn;
+    const hasChildren = node.children && node.children.length > 0;
+
+    if (hasChildren) {
+      const expanded = openGroups[node.code] ?? true;
+      return (
+        <div key={node.id} className="space-y-1">
+          <button
+            type="button"
+            onClick={() => setOpenGroups((p) => ({ ...p, [node.code]: !expanded }))}
+            className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-muted hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-950/40 dark:hover:text-brand-300 transition"
+          >
+            <span className="flex items-center gap-2.5">
+              <MenuIcon name={node.icon} className="h-4 w-4" />
+              {label}
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {expanded && (
+            <div className="ml-4 space-y-1 border-l pl-3 dark:border-slate-800">
+              {node.children.map((child) => renderMenuNode(child))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const href = node.route ? `/${locale}${node.route}` : `/${locale}/portal`;
+    const active = pathname === href;
+    return (
+      <Link
+        key={node.id}
+        href={href}
+        onClick={() => setSidebarOpen(false)}
+        className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+          active
+            ? 'bg-brand-600 text-white shadow-sm'
+            : 'text-muted hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-950/40 dark:hover:text-brand-300'
+        }`}
+      >
+        <MenuIcon name={node.icon} className="h-4 w-4" />
+        <span>{label}</span>
+      </Link>
+    );
+  };
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col">
+      <div className="flex h-16 items-center justify-between border-b px-4 dark:border-slate-800">
+        <Link href={`/${locale}`} className="flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
+            <GraduationCap className="h-5 w-5" />
+          </span>
+          <div className="leading-tight">
+            <div className="text-sm font-bold">AIS Portal</div>
+            <div className="text-[11px] text-muted">
+              {locale === 'bn' ? me.activeRole.nameBn : me.activeRole.nameEn}
+            </div>
+          </div>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+          className="rounded-lg p-1.5 lg:hidden"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Role Switcher for multi-role users */}
+      {me.availableRoles.length > 1 && (
+        <div className="border-b p-3 dark:border-slate-800">
+          <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted">
+            {t.portal.switchRole}
+          </label>
+          <select
+            value={me.activeRole.code}
+            onChange={async (e) => {
+              const updated = await switchRole(e.target.value);
+              if (updated) router.push(`/${locale}${updated.defaultDashboard}`);
+            }}
+            className="w-full rounded-xl border surface px-3 py-2 text-xs font-semibold outline-none focus:border-brand-500"
+          >
+            {me.availableRoles.map((r) => (
+              <option key={r.code} value={r.code}>
+                {locale === 'bn' ? r.nameBn : r.nameEn}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      <nav className="flex-1 space-y-1.5 overflow-y-auto p-3">
+        {me.menuTree.map((node) => renderMenuNode(node))}
+      </nav>
+
+      <div className="border-t p-3 dark:border-slate-800">
+        <div className="mb-2 rounded-xl surface-muted p-2.5">
+          <div className="truncate text-xs font-bold">{me.user.fullName}</div>
+          <div className="truncate text-[11px] text-muted">
+            {me.user.email || me.user.phone || me.user.accountType}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            await logout();
+            router.push(`/${locale}/login`);
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border surface px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30 transition"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          {t.portal.logout}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen">
+      {/* Desktop sidebar */}
+      <aside className="hidden w-64 shrink-0 border-r surface lg:block">{sidebarContent}</aside>
+
+      {/* Mobile drawer */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm"
+            onClick={() => setSidebarOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] border-r surface shadow-2xl">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Main content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b surface/90 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border surface lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <div className="text-sm font-semibold sm:text-base">{t.schoolName}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <LangToggle locale={locale} />
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+      </div>
+    </div>
+  );
+}

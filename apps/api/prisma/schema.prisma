@@ -1,0 +1,641 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum AccountType {
+  STAFF
+  PARENT
+  STUDENT
+}
+
+enum LocaleCode {
+  en
+  bn
+}
+
+enum ScopeType {
+  ALL
+  CAMPUS
+  VERSION
+  SHIFT
+  ASSIGNED_SECTIONS
+  ASSIGNED_SUBJECTS
+  LINKED_CHILDREN
+  SELF
+}
+
+enum OverrideEffect {
+  ALLOW
+  DENY
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PROMOTED
+  REPEATED
+  TRANSFERRED
+  DROPPED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum GuardianRelation {
+  FATHER
+  MOTHER
+  LOCAL_GUARDIAN
+}
+
+enum LinkRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NoticeAudience {
+  PUBLIC
+  ALL_PORTAL
+  VERSION
+  CLASS
+  SECTION
+  STAFF
+}
+
+// ============================================================
+// 1. SCHOOL & CAMPUS SETTINGS (Multi-branch ready)
+// ============================================================
+
+model Campus {
+  id          String   @id @default(cuid()) @db.VarChar(36)
+  code        String   @unique @db.VarChar(32)
+  nameEn      String   @db.VarChar(150)
+  nameBn      String   @db.VarChar(150)
+  addressEn   String?  @db.Text
+  addressBn   String?  @db.Text
+  phone       String?  @db.VarChar(30)
+  email       String?  @db.VarChar(150)
+  weekendDays Json     // e.g. ["FRI", "SAT"]
+  timezone    String   @default("Asia/Dhaka") @db.VarChar(50)
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  academicYears AcademicYear[]
+  sections      Section[]
+  users         User[]
+  students      Student[]
+  notices       Notice[]
+
+  @@map("campuses")
+}
+
+// ============================================================
+// 2. ACADEMIC STRUCTURE (Play–Class 5, Bangla & English Version)
+// ============================================================
+
+model AcademicYear {
+  id        String   @id @default(cuid()) @db.VarChar(36)
+  campusId  String   @db.VarChar(36)
+  year      Int
+  name      String   @db.VarChar(50) // e.g. "2027"
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campus             Campus              @relation(fields: [campusId], references: [id])
+  enrollments        StudentEnrollment[]
+  teacherAssignments TeacherAssignment[]
+
+  @@unique([campusId, year])
+  @@map("academic_years")
+}
+
+model AcademicVersion {
+  id        String   @id @default(cuid()) @db.VarChar(36)
+  code      String   @unique @db.VarChar(32) // BANGLA | ENGLISH
+  nameEn    String   @db.VarChar(80)
+  nameBn    String   @db.VarChar(80)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  sections      Section[]
+  classSubjects ClassSubject[]
+  enrollments   StudentEnrollment[]
+
+  @@map("academic_versions")
+}
+
+model Shift {
+  id        String   @id @default(cuid()) @db.VarChar(36)
+  code      String   @unique @db.VarChar(32) // MORNING | DAY
+  nameEn    String   @db.VarChar(80)
+  nameBn    String   @db.VarChar(80)
+  startTime String   @db.VarChar(10) // e.g. "08:00"
+  endTime   String   @db.VarChar(10) // e.g. "11:30"
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  sections    Section[]
+  enrollments StudentEnrollment[]
+
+  @@map("shifts")
+}
+
+model ClassLevel {
+  id           String   @id @default(cuid()) @db.VarChar(36)
+  code         String   @unique @db.VarChar(32) // PLAY, NURSERY, KG, CLASS_1..CLASS_5
+  nameEn       String   @db.VarChar(80)
+  nameBn       String   @db.VarChar(80)
+  sortOrder    Int
+  isEarlyYears Boolean  @default(false) // true for Play, Nursery, KG
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  sections      Section[]
+  classSubjects ClassSubject[]
+  enrollments   StudentEnrollment[]
+
+  @@map("class_levels")
+}
+
+model Section {
+  id           String   @id @default(cuid()) @db.VarChar(36)
+  campusId     String   @db.VarChar(36)
+  versionId    String   @db.VarChar(36)
+  shiftId      String   @db.VarChar(36)
+  classLevelId String   @db.VarChar(36)
+  name         String   @db.VarChar(60) // e.g. "Rose", "A", "Shapla"
+  capacity     Int      @default(35)
+  roomNumber   String?  @db.VarChar(30)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  campus             Campus              @relation(fields: [campusId], references: [id])
+  version            AcademicVersion     @relation(fields: [versionId], references: [id])
+  shift              Shift               @relation(fields: [shiftId], references: [id])
+  classLevel         ClassLevel          @relation(fields: [classLevelId], references: [id])
+  enrollments        StudentEnrollment[]
+  teacherAssignments TeacherAssignment[]
+
+  @@unique([campusId, versionId, shiftId, classLevelId, name])
+  @@map("sections")
+}
+
+model Subject {
+  id         String   @id @default(cuid()) @db.VarChar(36)
+  code       String   @unique @db.VarChar(32)
+  nameEn     String   @db.VarChar(100)
+  nameBn     String   @db.VarChar(100)
+  isOptional Boolean  @default(false)
+  religion   String?  @db.VarChar(30) // Islam, Hindu, Buddhist, Christian (for Moral Ed routing)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  classSubjects      ClassSubject[]
+  teacherAssignments TeacherAssignment[]
+
+  @@map("subjects")
+}
+
+model ClassSubject {
+  id           String  @id @default(cuid()) @db.VarChar(36)
+  classLevelId String  @db.VarChar(36)
+  versionId    String  @db.VarChar(36)
+  subjectId    String  @db.VarChar(36)
+  fullMarks    Decimal @default(100.00) @db.Decimal(6, 2)
+  passMarks    Decimal @default(33.00) @db.Decimal(6, 2)
+  sortOrder    Int     @default(0)
+
+  classLevel ClassLevel      @relation(fields: [classLevelId], references: [id])
+  version    AcademicVersion @relation(fields: [versionId], references: [id])
+  subject    Subject         @relation(fields: [subjectId], references: [id])
+
+  @@unique([classLevelId, versionId, subjectId])
+  @@map("class_subjects")
+}
+
+model TeacherAssignment {
+  id             String   @id @default(cuid()) @db.VarChar(36)
+  academicYearId String   @db.VarChar(36)
+  teacherUserId  String   @db.VarChar(36)
+  sectionId      String   @db.VarChar(36)
+  subjectId      String?  @db.VarChar(36) // null if class-teacher-only assignment
+  isClassTeacher Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
+  teacher      User         @relation(fields: [teacherUserId], references: [id])
+  section      Section      @relation(fields: [sectionId], references: [id])
+  subject      Subject?     @relation(fields: [subjectId], references: [id])
+
+  @@index([teacherUserId, academicYearId])
+  @@map("teacher_assignments")
+}
+
+// ============================================================
+// 3. 5-LAYER DYNAMIC RBAC, MENUS & AUTH
+// ============================================================
+
+model User {
+  id                String      @id @default(cuid()) @db.VarChar(36)
+  campusId          String?     @db.VarChar(36)
+  accountType       AccountType @default(STAFF)
+  fullName          String      @db.VarChar(150)
+  email             String?     @unique @db.VarChar(191)
+  phone             String?     @unique @db.VarChar(20)
+  passwordHash      String      @db.VarChar(255)
+  preferredLocale   LocaleCode  @default(en)
+  isActive          Boolean     @default(true)
+  permissionVersion Int         @default(1) // bump whenever role/perm/scope changes!
+  lastLoginAt       DateTime?
+  deletedAt         DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  campus              Campus?                  @relation(fields: [campusId], references: [id])
+  userRoles           UserRole[]
+  userScopes          UserScope[]
+  permissionOverrides UserPermissionOverride[]
+  refreshTokens       RefreshToken[]
+  guardianProfile     Guardian?
+  studentAccount      Student?                 @relation("StudentUserAccount")
+  teacherAssignments  TeacherAssignment[]
+  auditLogs           AuditLog[]
+  reviewedLinks       ParentLinkRequest[]      @relation("LinkReviewer")
+  createdClaimCodes   ParentClaimCode[]        @relation("ClaimCodeCreator")
+  publishedNotices    Notice[]                 @relation("NoticeAuthor")
+
+  @@map("users")
+}
+
+model Role {
+  id               String   @id @default(cuid()) @db.VarChar(36)
+  code             String   @unique @db.VarChar(60)
+  nameEn           String   @db.VarChar(100)
+  nameBn           String   @db.VarChar(100)
+  description      String?  @db.VarChar(255)
+  defaultDashboard String   @default("/portal") @db.VarChar(100)
+  isSystem         Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+  userScopes      UserScope[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid()) @db.VarChar(36)
+  code        String   @unique @db.VarChar(100) // module.resource.action
+  module      String   @db.VarChar(50)
+  resource    String   @db.VarChar(50)
+  action      String   @db.VarChar(50)
+  description String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+
+  rolePermissions RolePermission[]
+  userOverrides   UserPermissionOverride[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @db.VarChar(36)
+  permissionId String @db.VarChar(36)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id         String   @id @default(cuid()) @db.VarChar(36)
+  userId     String   @db.VarChar(36)
+  roleId     String   @db.VarChar(36)
+  isDefault  Boolean  @default(false)
+  assignedBy String?  @db.VarChar(36)
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model UserScope {
+  id         String    @id @default(cuid()) @db.VarChar(36)
+  userId     String    @db.VarChar(36)
+  roleId     String    @db.VarChar(36)
+  scopeType  ScopeType
+  scopeRefId String?   @db.VarChar(100) // e.g. versionId, shiftId, sectionId, campusId
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([userId, roleId])
+  @@map("user_scopes")
+}
+
+model UserPermissionOverride {
+  id           String         @id @default(cuid()) @db.VarChar(36)
+  userId       String         @db.VarChar(36)
+  permissionId String         @db.VarChar(36)
+  effect       OverrideEffect
+  reason       String?        @db.VarChar(255)
+  expiresAt    DateTime?
+  createdBy    String?        @db.VarChar(36)
+  createdAt    DateTime       @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+  @@map("user_permission_overrides")
+}
+
+model Menu {
+  id                 String   @id @default(cuid()) @db.VarChar(36)
+  parentId           String?  @db.VarChar(36)
+  code               String   @unique @db.VarChar(80)
+  labelEn            String   @db.VarChar(100)
+  labelBn            String   @db.VarChar(100)
+  route              String?  @db.VarChar(150)
+  icon               String?  @db.VarChar(50)
+  sortOrder          Int      @default(0)
+  requiredPermission String?  @db.VarChar(100)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  parent   Menu?  @relation("MenuTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children Menu[] @relation("MenuTree")
+
+  @@index([parentId, sortOrder])
+  @@map("menus")
+}
+
+model RefreshToken {
+  id             String    @id @default(cuid()) @db.VarChar(36)
+  userId         String    @db.VarChar(36)
+  tokenHash      String    @unique @db.VarChar(191)
+  activeRoleCode String?   @db.VarChar(60)
+  userAgent      String?   @db.VarChar(255)
+  ipAddress      String?   @db.VarChar(64)
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid()) @db.VarChar(36)
+  actorUserId String?  @db.VarChar(36)
+  action      String   @db.VarChar(100)
+  targetType  String   @db.VarChar(80)
+  targetId    String?  @db.VarChar(100)
+  beforeJson  Json?
+  afterJson   Json?
+  ipAddress   String?  @db.VarChar(64)
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================
+// 4. STUDENTS, GUARDIANS, PARENT VERIFICATION & STUDENT PORTAL
+// ============================================================
+
+model Student {
+  id               String    @id @default(cuid()) @db.VarChar(36)
+  campusId         String    @db.VarChar(36)
+  userId           String?   @unique @db.VarChar(36) // optional linked STUDENT login account
+  studentCode      String    @unique @db.VarChar(40) // e.g. AIS-2027-EV-001
+  nameEn           String    @db.VarChar(150)
+  nameBn           String    @db.VarChar(150)
+  gender           Gender
+  dateOfBirth      DateTime  @db.Date
+  brn              String?   @db.VarChar(17) // 17-digit Birth Registration Number
+  bloodGroup       String?   @db.VarChar(5)
+  religion         String?   @db.VarChar(30)
+  photoUrl         String?   @db.VarChar(255)
+  medicalNotes     String?   @db.Text
+  presentAddress   String?   @db.Text
+  permanentAddress String?   @db.Text
+  admissionDate    DateTime  @db.Date
+  isActive         Boolean   @default(true)
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  campus            Campus                @relation(fields: [campusId], references: [id])
+  userAccount       User?                 @relation("StudentUserAccount", fields: [userId], references: [id])
+  enrollments       StudentEnrollment[]
+  guardians         StudentGuardian[]
+  claimCodes        ParentClaimCode[]
+  linkRequests      ParentLinkRequest[]
+  portalControl     StudentPortalControl?
+  authorizedPickups AuthorizedPickup[]
+
+  @@index([studentCode])
+  @@index([brn])
+  @@map("students")
+}
+
+model StudentEnrollment {
+  id             String           @id @default(cuid()) @db.VarChar(36)
+  studentId      String           @db.VarChar(36)
+  academicYearId String           @db.VarChar(36)
+  versionId      String           @db.VarChar(36)
+  shiftId        String           @db.VarChar(36)
+  classLevelId   String           @db.VarChar(36)
+  sectionId      String           @db.VarChar(36)
+  rollNumber     Int?
+  status         EnrollmentStatus @default(ACTIVE)
+  enrolledAt     DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  student      Student         @relation(fields: [studentId], references: [id])
+  academicYear AcademicYear    @relation(fields: [academicYearId], references: [id])
+  version      AcademicVersion @relation(fields: [versionId], references: [id])
+  shift        Shift           @relation(fields: [shiftId], references: [id])
+  classLevel   ClassLevel      @relation(fields: [classLevelId], references: [id])
+  section      Section         @relation(fields: [sectionId], references: [id])
+
+  @@unique([studentId, academicYearId])
+  @@index([academicYearId, sectionId])
+  @@map("student_enrollments")
+}
+
+model Guardian {
+  id         String   @id @default(cuid()) @db.VarChar(36)
+  userId     String?  @unique @db.VarChar(36)
+  fullName   String   @db.VarChar(150)
+  phone      String   @db.VarChar(20)
+  email      String?  @db.VarChar(191)
+  nid        String?  @db.VarChar(25)
+  occupation String?  @db.VarChar(100)
+  address    String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user                 User?                  @relation(fields: [userId], references: [id])
+  students             StudentGuardian[]
+  linkRequests         ParentLinkRequest[]
+  updatedPortalControl StudentPortalControl[]
+
+  @@index([phone])
+  @@map("guardians")
+}
+
+model StudentGuardian {
+  id                    String           @id @default(cuid()) @db.VarChar(36)
+  studentId             String           @db.VarChar(36)
+  guardianId            String           @db.VarChar(36)
+  relation              GuardianRelation
+  isPrimary             Boolean          @default(false)
+  isAuthorizedPickup    Boolean          @default(true)
+  canViewResults        Boolean          @default(true)
+  canPayFees            Boolean          @default(true)
+  canApplyLeave         Boolean          @default(true)
+  canManageStudentLogin Boolean          @default(false)
+  createdAt             DateTime         @default(now())
+
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, guardianId])
+  @@map("student_guardians")
+}
+
+model ParentClaimCode {
+  id        String    @id @default(cuid()) @db.VarChar(36)
+  studentId String    @db.VarChar(36)
+  codeHash  String    @unique @db.VarChar(191)
+  hint      String    @db.VarChar(16) // e.g. "AIS-****-92" for office display
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdBy String?   @db.VarChar(36)
+  createdAt DateTime  @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  creator User?   @relation("ClaimCodeCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@map("parent_claim_codes")
+}
+
+model ParentLinkRequest {
+  id                   String            @id @default(cuid()) @db.VarChar(36)
+  guardianId           String            @db.VarChar(36)
+  studentId            String?           @db.VarChar(36)
+  submittedStudentCode String            @db.VarChar(40)
+  submittedDob         DateTime          @db.Date
+  submittedBrnLast4    String?           @db.VarChar(4)
+  relation             GuardianRelation
+  status               LinkRequestStatus @default(PENDING)
+  autoMatched          Boolean           @default(false)
+  reviewNote           String?           @db.VarChar(300)
+  reviewedBy           String?           @db.VarChar(36)
+  reviewedAt           DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  student  Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  reviewer User?    @relation("LinkReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("parent_link_requests")
+}
+
+model StudentPortalControl {
+  studentId           String    @id @db.VarChar(36)
+  isLoginEnabled      Boolean   @default(false) // Parent-controlled! Off by default for little kids
+  pinHash             String?   @db.VarChar(255)
+  allowedModulesJson  Json      // e.g. ["MY_DAY","HOMEWORK","ATTENDANCE_BADGES"]
+  failedAttempts      Int       @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  updatedByGuardianId String?   @db.VarChar(36)
+  updatedAt           DateTime  @updatedAt
+
+  student           Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  updatedByGuardian Guardian? @relation(fields: [updatedByGuardianId], references: [id], onDelete: SetNull)
+
+  @@map("student_portal_controls")
+}
+
+model AuthorizedPickup {
+  id        String   @id @default(cuid()) @db.VarChar(36)
+  studentId String   @db.VarChar(36)
+  fullName  String   @db.VarChar(120)
+  relation  String   @db.VarChar(60)
+  phone     String   @db.VarChar(20)
+  nid       String?  @db.VarChar(25)
+  photoUrl  String?  @db.VarChar(255)
+  qrToken   String   @unique @db.VarChar(120)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@map("authorized_pickups")
+}
+
+// ============================================================
+// 5. NOTICES (Shared between Public SEO Site & Private Portal)
+// ============================================================
+
+model Notice {
+  id          String         @id @default(cuid()) @db.VarChar(36)
+  campusId    String         @db.VarChar(36)
+  authorId    String?        @db.VarChar(36)
+  slug        String         @unique @db.VarChar(160)
+  titleEn     String         @db.VarChar(200)
+  titleBn     String         @db.VarChar(200)
+  bodyEn      String         @db.Text
+  bodyBn      String         @db.Text
+  audience    NoticeAudience @default(ALL_PORTAL)
+  isPinned    Boolean        @default(false)
+  isPublished Boolean        @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  campus Campus @relation(fields: [campusId], references: [id])
+  author User?  @relation("NoticeAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([audience, isPublished, publishedAt])
+  @@map("notices")
+}

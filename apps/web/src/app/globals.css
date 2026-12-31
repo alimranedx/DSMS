@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: 248 250 252;
+    --surface: 255 255 255;
+    --surface-muted: 241 245 249;
+    --border: 226 232 240;
+    --fg: 15 23 42;
+    --fg-muted: 71 85 105;
+  }
+
+  .dark {
+    --bg: 9 14 23;
+    --surface: 15 23 42;
+    --surface-muted: 23 33 54;
+    --border: 38 51 74;
+    --fg: 241 245 249;
+    --fg-muted: 148 163 184;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: rgb(var(--bg));
+    color: rgb(var(--fg));
+    @apply antialiased transition-colors duration-200;
+  }
+}
+
+.surface {
+  background-color: rgb(var(--surface));
+  border-color: rgb(var(--border));
+}
+
+.surface-muted {
+  background-color: rgb(var(--surface-muted));
+  border-color: rgb(var(--border));
+}
+
+.text-muted {
+  color: rgb(var(--fg-muted));
+}

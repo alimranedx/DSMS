@@ -1,0 +1,26 @@
+{
+  "name": "advance-international-school",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Advance International School Management System (Play–Class 5, Bangla & English Version, MySQL 8, NestJS, Next.js SEO + Portal, React Native ready)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm --workspace=@ais/shared run build",
+    "build:api": "npm --workspace=@ais/api run build",
+    "build:web": "npm --workspace=@ais/web run build",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "dev:api": "npm --workspace=@ais/api run start:dev",
+    "dev:web": "npm --workspace=@ais/web run dev",
+    "db:generate": "npm --workspace=@ais/api run prisma:generate",
+    "db:migrate": "npm --workspace=@ais/api run prisma:migrate",
+    "db:push": "npm --workspace=@ais/api run prisma:push",
+    "db:seed": "npm --workspace=@ais/api run prisma:seed",
+    "typecheck": "npm --workspace=@ais/shared run typecheck && npm --workspace=@ais/api run typecheck && npm --workspace=@ais/web run typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
