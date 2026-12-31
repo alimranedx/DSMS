@@ -1,8 +1,11 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { publicAdmissionInquirySchema } from '@ais/shared';
 import { Public } from '../../common/decorators/public.decorator';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdmissionsCmsService } from '../admissions-cms/admissions-cms.service';
+import { Batch2Service } from '../batch2/batch2.service';
 
 @ApiTags('Public Website (SEO)')
 @Controller('public')
@@ -10,7 +13,36 @@ export class PublicController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly admissionsCms: AdmissionsCmsService,
+    private readonly batch2: Batch2Service,
   ) {}
+
+  @Public()
+  @Post('admission-inquiries')
+  submitInquiry(@Body(new ZodValidationPipe(publicAdmissionInquirySchema)) body: any) {
+    return this.batch2.submitPublicInquiry(body);
+  }
+
+  @Public()
+  @Get('results/exams')
+  getPublishedExams() {
+    return this.batch2.getPublicPublishedExams();
+  }
+
+  @Public()
+  @Get('results/lookup')
+  lookupResult(
+    @Query('studentCode') studentCode: string,
+    @Query('examId') examId: string,
+    @Query('dob') dob: string,
+  ) {
+    return this.batch2.lookupPublicResult(studentCode || '', examId || '', dob || '');
+  }
+
+  @Public()
+  @Get('holidays')
+  getPublicHolidays() {
+    return this.batch2.listHolidays();
+  }
 
   @Public()
   @Get('admissions')

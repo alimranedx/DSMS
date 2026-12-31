@@ -18,6 +18,8 @@
     "db:migrate": "npm --workspace=@ais/api run prisma:migrate",
     "db:push": "npm --workspace=@ais/api run prisma:push",
     "db:seed": "npm --workspace=@ais/api run prisma:seed",
+    "db:backup": "powershell -ExecutionPolicy Bypass -File scripts/backup-db.ps1",
+    "db:restore": "powershell -ExecutionPolicy Bypass -File scripts/restore-db.ps1",
     "typecheck": "npm --workspace=@ais/shared run typecheck && npm --workspace=@ais/api run typecheck && npm --workspace=@ais/web run typecheck"
   },
   "engines": {

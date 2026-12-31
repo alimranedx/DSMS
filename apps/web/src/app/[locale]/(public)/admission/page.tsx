@@ -7,6 +7,7 @@ import {
   type PublicFeeItem,
   type PublicInfoSection,
 } from '@/components/admission-interactive-view';
+import { OnlineAdmissionForm } from '@/components/online-admission-form';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -59,12 +60,15 @@ export default async function AdmissionPage({
   const data = await fetchAdmissions();
 
   return (
-    <AdmissionInteractiveView
-      locale={locale}
-      classes={data.classes}
-      feeItems={data.feeItems}
-      facilities={data.facilities}
-      infoSections={data.infoSections}
-    />
+    <>
+      <AdmissionInteractiveView
+        locale={locale}
+        classes={data.classes}
+        feeItems={data.feeItems}
+        facilities={data.facilities}
+        infoSections={data.infoSections}
+      />
+      <OnlineAdmissionForm locale={locale} classes={data.classes} />
+    </>
   );
 }

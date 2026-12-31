@@ -612,6 +612,76 @@ async function main() {
   });
 
   await upsertMenu({
+    code: 'B2_INQUIRIES',
+    labelEn: 'Admission Inquiries CRM',
+    labelBn: 'ভর্তি আবেদন CRM',
+    route: '/portal/admin/inquiries',
+    icon: 'UserCheck',
+    sortOrder: 16,
+    requiredPermission: PERMISSIONS.CMS_INQUIRY_MANAGE,
+  });
+
+  await upsertMenu({
+    code: 'B2_ROUTINE',
+    labelEn: 'Class Routine',
+    labelBn: 'ক্লাস রুটিন',
+    route: '/portal/routine',
+    icon: 'CalendarCheck',
+    sortOrder: 18,
+    requiredPermission: PERMISSIONS.ACADEMIC_ROUTINE_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'B2_HOLIDAYS',
+    labelEn: 'Holiday Calendar',
+    labelBn: 'ছুটির ক্যালেন্ডার',
+    route: '/portal/calendar',
+    icon: 'CalendarCheck',
+    sortOrder: 19,
+    requiredPermission: PERMISSIONS.COMMS_NOTICE_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'B2_RUBRICS',
+    labelEn: 'Play–KG Rubrics',
+    labelBn: 'প্লে–কেজি রুব্রিক',
+    route: '/portal/exams/rubrics',
+    icon: 'Sparkles',
+    sortOrder: 32,
+    requiredPermission: PERMISSIONS.EXAMS_SETUP_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'B2_PROMOTION',
+    labelEn: 'Annual Promotion',
+    labelBn: 'বার্ষিক প্রমোশন',
+    route: '/portal/admin/promotion',
+    icon: 'GraduationCap',
+    sortOrder: 34,
+    requiredPermission: PERMISSIONS.EXAMS_PROMOTION_RUN,
+  });
+
+  await upsertMenu({
+    code: 'B2_PAYROLL',
+    labelEn: 'Leave & Payroll',
+    labelBn: 'ছুটি ও বেতন (ঈদ বোনাস)',
+    route: '/portal/hr/payroll',
+    icon: 'Wallet',
+    sortOrder: 62,
+    requiredPermission: PERMISSIONS.HR_STAFF_VIEW,
+  });
+
+  await upsertMenu({
+    code: 'B2_DOCS',
+    labelEn: 'ID / Admit / TC Print',
+    labelBn: 'আইডি / অ্যাডমিট / টিসি',
+    route: '/portal/admin/documents',
+    icon: 'ClipboardList',
+    sortOrder: 36,
+    requiredPermission: PERMISSIONS.STUDENTS_PROFILE_VIEW,
+  });
+
+  await upsertMenu({
     code: 'CMS_ADMISSIONS',
     labelEn: 'Admissions & Fees CMS',
     labelBn: 'ভর্তি ও ফি পরিচালনা',
@@ -1554,6 +1624,89 @@ async function main() {
       markedById: teacherUser.id,
     },
   });
+
+  // 17. Batch 2 Seed: Bangladesh Holidays, Routine, Inquiry Lead, KG Rubric, Payroll
+  if ((await prisma.academicHoliday.count()) === 0) {
+    await prisma.academicHoliday.createMany({
+      data: [
+        { campusId: campus.id, titleEn: 'Shaheed Day & International Mother Language Day', titleBn: 'শহীদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস', holidayType: 'GOVT', startDate: new Date('2027-02-21T00:00:00.000Z'), endDate: new Date('2027-02-21T00:00:00.000Z') },
+        { campusId: campus.id, titleEn: 'Eid-ul-Fitr Holidays', titleBn: 'ঈদ-উল-ফিতর ছুটি', holidayType: 'RELIGIOUS', startDate: new Date('2027-03-08T00:00:00.000Z'), endDate: new Date('2027-03-14T00:00:00.000Z') },
+        { campusId: campus.id, titleEn: 'Independence & National Day', titleBn: 'স্বাধীনতা ও জাতীয় দিবস', holidayType: 'GOVT', startDate: new Date('2027-03-26T00:00:00.000Z'), endDate: new Date('2027-03-26T00:00:00.000Z') },
+        { campusId: campus.id, titleEn: 'Pahela Boishakh (Bengali New Year)', titleBn: 'পহেলা বৈশাখ (বাংলা নববর্ষ)', holidayType: 'EVENT', startDate: new Date('2027-04-14T00:00:00.000Z'), endDate: new Date('2027-04-14T00:00:00.000Z') },
+        { campusId: campus.id, titleEn: 'May Day', titleBn: 'মে দিবস', holidayType: 'GOVT', startDate: new Date('2027-05-01T00:00:00.000Z'), endDate: new Date('2027-05-01T00:00:00.000Z') },
+        { campusId: campus.id, titleEn: 'Eid-ul-Adha Holidays', titleBn: 'ঈদ-উল-আযহা ছুটি', holidayType: 'RELIGIOUS', startDate: new Date('2027-05-15T00:00:00.000Z'), endDate: new Date('2027-05-22T00:00:00.000Z') },
+        { campusId: campus.id, titleEn: 'Durga Puja', titleBn: 'দুর্গাপূজা', holidayType: 'RELIGIOUS', startDate: new Date('2027-10-08T00:00:00.000Z'), endDate: new Date('2027-10-10T00:00:00.000Z') },
+        { campusId: campus.id, titleEn: 'Victory Day', titleBn: 'বিজয় দিবস', holidayType: 'GOVT', startDate: new Date('2027-12-16T00:00:00.000Z'), endDate: new Date('2027-12-16T00:00:00.000Z') },
+      ],
+    });
+  }
+
+  if ((await prisma.classRoutineSlot.count()) === 0) {
+    await prisma.classRoutineSlot.createMany({
+      data: [
+        { sectionId: class3BvSection.id, subjectId: subjMap['BAN'], teacherUserId: teacherUser.id, dayOfWeek: 'SUN', startTime: '08:00', endTime: '08:40', roomNumber: '204' },
+        { sectionId: class3BvSection.id, subjectId: subjMap['ENG'], teacherUserId: teacherUser.id, dayOfWeek: 'SUN', startTime: '08:45', endTime: '09:25', roomNumber: '204' },
+        { sectionId: class3BvSection.id, subjectId: subjMap['MATH'], teacherUserId: teacherUser.id, dayOfWeek: 'MON', startTime: '08:00', endTime: '08:40', roomNumber: '204' },
+        { sectionId: class3BvSection.id, subjectId: subjMap['SCI'], teacherUserId: teacherUser.id, dayOfWeek: 'TUE', startTime: '08:00', endTime: '08:40', roomNumber: '204' },
+        { sectionId: class3BvSection.id, subjectId: subjMap['ART'], teacherUserId: teacherUser.id, dayOfWeek: 'WED', startTime: '09:30', endTime: '10:10', roomNumber: '204' },
+      ],
+    });
+  }
+
+  if ((await prisma.admissionInquiry.count()) === 0) {
+    await prisma.admissionInquiry.create({
+      data: {
+        campusId: campus.id,
+        classLevelId: classRecords['CLASS_1'],
+        studentNameEn: 'Farhan Chowdhury',
+        studentNameBn: 'ফারহান চৌধুরী',
+        gender: 'MALE',
+        dateOfBirth: new Date('2020-08-10T00:00:00.000Z'),
+        versionCode: 'ENGLISH',
+        guardianName: 'Salma Chowdhury',
+        guardianPhone: '01755000011',
+        address: 'Uttara, Dhaka',
+        note: 'Interested in Morning Shift + School Van.',
+        status: 'NEW',
+      },
+    });
+  }
+
+  const firstExam = await prisma.exam.findFirst();
+  if (firstExam && (await prisma.kgRubricEntry.count()) === 0) {
+    await prisma.kgRubricEntry.create({
+      data: {
+        examId: firstExam.id,
+        studentId: kid1.id,
+        sectionId: playEvSection.id,
+        handwriting: 'VERY_GOOD',
+        rhymes: 'EXCELLENT',
+        speaking: 'VERY_GOOD',
+        manners: 'EXCELLENT',
+        hygiene: 'EXCELLENT',
+        art: 'EXCELLENT',
+        participation: 'EXCELLENT',
+        teacherNote: 'Cheerful, curious learner who loves rhymes and painting!',
+      },
+    });
+  }
+
+  if ((await prisma.payrollRecord.count()) === 0) {
+    await prisma.payrollRecord.create({
+      data: {
+        campusId: campus.id,
+        staffUserId: teacherUser.id,
+        monthPeriod: '2027-01',
+        basicSalary: 18000,
+        allowance: 2000,
+        festivalBonus: 0,
+        deduction: 0,
+        netPay: 20000,
+        status: 'DRAFT',
+        note: 'January 2027 regular salary draft',
+      },
+    });
+  }
 
   console.log('Seed complete!');
   console.log('  Super Admin : admin@ais.edu.bd      / 01700000001 | Pass: Admin@1234');

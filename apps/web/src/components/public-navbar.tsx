@@ -16,7 +16,7 @@ export function PublicNavbar({ locale }: { locale: Locale }) {
     { href: `/${locale}`, label: t.nav.home },
     { href: `/${locale}#pathways`, label: isBn ? 'পাঠ্যক্রম' : 'Pathways' },
     { href: `/${locale}#versions`, label: isBn ? 'ভার্সন' : 'Versions' },
-    { href: `/${locale}#portals`, label: isBn ? 'ডিজিটাল পোর্টাল' : 'Digital Portals' },
+    { href: `/${locale}/results`, label: isBn ? 'রেজাল্ট' : 'Results' },
     { href: `/${locale}#notices`, label: t.nav.notices },
     { href: `/${locale}/contact`, label: t.nav.contact },
   ];

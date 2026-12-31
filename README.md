@@ -12,7 +12,8 @@ A full-stack, 100% TypeScript, API-first **School Management ERP** + **Editorial
 - **5-Layer Dynamic RBAC & Security:** 13 built-in roles, 69+ atomic permissions, locked `SUPER_ADMIN` / Owner (both UI & API `403`), **record-level `ScopeService`** (`ALL`, `CAMPUS`, `VERSION`, `SHIFT`, `ASSIGNED_SECTIONS`, `LINKED_CHILDREN`, `SELF`), strict **Zod validation** on every endpoint, global exception filter, API rate limiting, and immutable **Audit Logs**
 - **Auth Rules:** All non-admin users can register and log in using **Email OR Phone**. Admin accounts cannot self-register.
 - **UI/UX:** Fully mobile-responsive, **Light & Dark theme**, **English & বাংলা** language support (including Bangla numerals on `/bn`)
-- **Mobile Ready:** Single NestJS REST + OpenAPI/Swagger backend ready for **React Native (Expo)** later
+- **Database Backup (Ready for Another PC):** Always kept up to date at `database/advance_international_school_backup.sql` via `npm run db:backup` (restore in 1 command with `npm run db:restore`)
+- **Next.js Editorial SEO Public Site & Full ERP (Batch 1 + Batch 2):** Online Admission Form → CRM, Public Result Lookup (`/results`), Holiday Calendar, Class Routine (conflict-protected `409`), Play–KG Rubrics, Annual Promotion Wizard, HR Leave & Payroll (with Eid Bonus), and Print/PDF Document Hub (`ID Card`, `Admit Card`, `TC`)
 
 ---
 
@@ -97,12 +98,24 @@ npm install
 npm run build:shared
 ```
 
-### 5. Generate Prisma Client, push schema & seed database
+### 5. Database Setup (Choose Option A or Option B)
+
+**Option A — Restore Included SQL Backup (Fastest on another PC after `git clone` / `git pull`):**
+```bash
+npm run db:restore
+npm run db:generate
+```
+*(Or manually: `mysql -u root --default-character-set=utf8mb4 < database/advance_international_school_backup.sql`)*
+
+**Option B — Fresh Push + Seed via Prisma:**
 ```bash
 npm run db:generate
 npm run db:push
 npm run db:seed
 ```
+
+> **Always keep the backup up to date after schema/seed updates:**
+> Run `npm run db:backup` before committing/pushing so `database/advance_international_school_backup.sql` stays current. **Only store demo/dev data in the committed SQL file — never commit real student personal records or production passwords.**
 
 ### 6. Start development servers
 Run in **two separate terminals**:
@@ -166,6 +179,15 @@ npm run dev:web
 | Gate Pickup QR Verification | `/en/portal/gate` |
 | Live Parent Dashboard & Controls | `/en/portal/parent` · `/en/portal/parent/controls` |
 | Live Student Kids Portal (Module-Gated) | `/en/portal/student` |
+| Public Result Lookup (ID + Exam + DOB) | `/en/results` · `/bn/results` |
+| Online Admission Application Form | `/en/admission#apply-form` |
+| Admission Inquiries CRM (1-click enroll) | `/en/portal/admin/inquiries` |
+| Class Routine (conflict-protected) | `/en/portal/routine` |
+| Academic Holiday Calendar (2027) | `/en/portal/calendar` |
+| Play–KG Competency Rubrics | `/en/portal/exams/rubrics` |
+| Annual Student Promotion Wizard | `/en/portal/admin/promotion` |
+| HR Leave & Payroll (with Eid Bonus) | `/en/portal/hr/payroll` |
+| Print / PDF Hub (ID Card, Admit Card, TC) | `/en/portal/admin/documents` |
 | Swagger / OpenAPI Docs | `http://localhost:4000/api/v1/docs` |
 
 ---
@@ -182,6 +204,8 @@ npm run db:generate      # Regenerate Prisma Client
 npm run db:push          # Push Prisma schema to MySQL 8
 npm run db:migrate       # Versioned Prisma migrations (recommended for production)
 npm run db:seed          # Run idempotent seed script
+npm run db:backup        # Export latest MySQL 8 utf8mb4 backup -> database/*.sql
+npm run db:restore       # Restore database from database/*.sql on another PC
 ```
 
 ---

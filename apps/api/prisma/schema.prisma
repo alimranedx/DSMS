@@ -134,6 +134,55 @@ enum CashbookType {
   EXPENSE
 }
 
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  INTERVIEW
+  APPROVED
+  ENROLLED
+  REJECTED
+}
+
+enum HolidayType {
+  GOVT
+  RELIGIOUS
+  VACATION
+  EVENT
+}
+
+enum SchoolDay {
+  SUN
+  MON
+  TUE
+  WED
+  THU
+}
+
+enum RubricLevel {
+  EXCELLENT
+  VERY_GOOD
+  GOOD
+  NEEDS_PRACTICE
+}
+
+enum LeaveType {
+  CASUAL
+  SICK
+  MATERNITY
+  FESTIVAL
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PayrollStatus {
+  DRAFT
+  PAID
+}
+
 // ============================================================
 // 1. SCHOOL & CAMPUS SETTINGS (Multi-branch ready)
 // ============================================================
@@ -165,6 +214,9 @@ model Campus {
   feeInvoices           FeeInvoice[]
   cashbookEntries       CashbookEntry[]
   exams                 Exam[]
+  admissionInquiries    AdmissionInquiry[]
+  academicHolidays      AcademicHoliday[]
+  payrollRecords        PayrollRecord[]
 
   @@map("campuses")
 }
@@ -237,7 +289,8 @@ model ClassLevel {
   sections          Section[]
   classSubjects     ClassSubject[]
   enrollments       StudentEnrollment[]
-  admissionFeeItems AdmissionFeeItem[]
+  admissionFeeItems  AdmissionFeeItem[]
+  admissionInquiries AdmissionInquiry[]
 
   @@map("class_levels")
 }
@@ -263,6 +316,8 @@ model Section {
   attendanceRecords  StudentAttendance[]
   homeworkItems      Homework[]
   examMarks          ExamMark[]
+  routineSlots       ClassRoutineSlot[]
+  kgRubricEntries    KgRubricEntry[]
 
   @@unique([campusId, versionId, shiftId, classLevelId, name])
   @@map("sections")
@@ -282,6 +337,7 @@ model Subject {
   teacherAssignments TeacherAssignment[]
   homeworkItems      Homework[]
   examMarks          ExamMark[]
+  routineSlots       ClassRoutineSlot[]
 
   @@map("subjects")
 }
@@ -357,6 +413,10 @@ model User {
   postedHomeworks     Homework[]               @relation("HomeworkAuthor")
   collectedPayments   FeePayment[]             @relation("PaymentCollector")
   cashbookRecorded    CashbookEntry[]          @relation("CashbookActor")
+  routineSlots        ClassRoutineSlot[]       @relation("RoutineTeacher")
+  staffLeaves         StaffLeaveRequest[]      @relation("LeaveApplicant")
+  reviewedLeaves      StaffLeaveRequest[]      @relation("LeaveReviewer")
+  payrollRecords      PayrollRecord[]          @relation("PayrollEmployee")
 
   @@map("users")
 }
@@ -546,6 +606,7 @@ model Student {
   attendanceRecords StudentAttendance[]
   feeInvoices       FeeInvoice[]
   examMarks         ExamMark[]
+  kgRubricEntries   KgRubricEntry[]
 
   @@index([studentCode])
   @@index([brn])
@@ -925,6 +986,7 @@ model Exam {
   campus       Campus       @relation(fields: [campusId], references: [id])
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
   marks        ExamMark[]
+  kgRubrics    KgRubricEntry[]
 
   @@index([academicYearId, isPublished])
   @@map("exams")
@@ -955,4 +1017,140 @@ model ExamMark {
   @@unique([examId, studentId, subjectId])
   @@index([examId, sectionId])
   @@map("exam_marks")
+}
+
+// ============================================================
+// 10. BATCH 2: ADMISSION CRM, HOLIDAYS, ROUTINE, KG RUBRIC, LEAVE & PAYROLL
+// ============================================================
+
+model AdmissionInquiry {
+  id                 String        @id @default(cuid()) @db.VarChar(36)
+  campusId           String        @db.VarChar(36)
+  classLevelId       String        @db.VarChar(36)
+  studentNameEn      String        @db.VarChar(150)
+  studentNameBn      String?       @db.VarChar(150)
+  gender             Gender
+  dateOfBirth        DateTime      @db.Date
+  versionCode        String        @db.VarChar(20)
+  guardianName       String        @db.VarChar(120)
+  guardianPhone      String        @db.VarChar(20)
+  guardianEmail      String?       @db.VarChar(191)
+  address            String?       @db.Text
+  note               String?       @db.Text
+  officeNote         String?       @db.Text
+  status             InquiryStatus @default(NEW)
+  convertedStudentId String?       @db.VarChar(36)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  campus     Campus     @relation(fields: [campusId], references: [id])
+  classLevel ClassLevel @relation(fields: [classLevelId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("admission_inquiries")
+}
+
+model AcademicHoliday {
+  id          String      @id @default(cuid()) @db.VarChar(36)
+  campusId    String      @db.VarChar(36)
+  titleEn     String      @db.VarChar(150)
+  titleBn     String      @db.VarChar(150)
+  holidayType HolidayType
+  startDate   DateTime    @db.Date
+  endDate     DateTime    @db.Date
+  note        String?     @db.VarChar(300)
+  createdAt   DateTime    @default(now())
+
+  campus Campus @relation(fields: [campusId], references: [id])
+
+  @@index([campusId, startDate])
+  @@map("academic_holidays")
+}
+
+model ClassRoutineSlot {
+  id            String    @id @default(cuid()) @db.VarChar(36)
+  sectionId     String    @db.VarChar(36)
+  subjectId     String    @db.VarChar(36)
+  teacherUserId String    @db.VarChar(36)
+  dayOfWeek     SchoolDay
+  startTime     String    @db.VarChar(10)
+  endTime       String    @db.VarChar(10)
+  roomNumber    String?   @db.VarChar(30)
+  createdAt     DateTime  @default(now())
+
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher User    @relation("RoutineTeacher", fields: [teacherUserId], references: [id], onDelete: Cascade)
+
+  @@index([sectionId, dayOfWeek, startTime])
+  @@index([teacherUserId, dayOfWeek, startTime])
+  @@map("class_routine_slots")
+}
+
+model KgRubricEntry {
+  id            String      @id @default(cuid()) @db.VarChar(36)
+  examId        String      @db.VarChar(36)
+  studentId     String      @db.VarChar(36)
+  sectionId     String      @db.VarChar(36)
+  handwriting   RubricLevel @default(GOOD)
+  rhymes        RubricLevel @default(GOOD)
+  speaking      RubricLevel @default(GOOD)
+  manners       RubricLevel @default(VERY_GOOD)
+  hygiene       RubricLevel @default(VERY_GOOD)
+  art           RubricLevel @default(GOOD)
+  participation RubricLevel @default(VERY_GOOD)
+  teacherNote   String?     @db.VarChar(300)
+  updatedAt     DateTime    @updatedAt
+
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, studentId])
+  @@index([examId, sectionId])
+  @@map("kg_rubric_entries")
+}
+
+model StaffLeaveRequest {
+  id           String      @id @default(cuid()) @db.VarChar(36)
+  staffUserId  String      @db.VarChar(36)
+  leaveType    LeaveType
+  startDate    DateTime    @db.Date
+  endDate      DateTime    @db.Date
+  reason       String      @db.Text
+  status       LeaveStatus @default(PENDING)
+  reviewNote   String?     @db.VarChar(300)
+  reviewedById String?     @db.VarChar(36)
+  reviewedAt   DateTime?
+  createdAt    DateTime    @default(now())
+
+  staff      User  @relation("LeaveApplicant", fields: [staffUserId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("LeaveReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("staff_leave_requests")
+}
+
+model PayrollRecord {
+  id            String         @id @default(cuid()) @db.VarChar(36)
+  campusId      String         @db.VarChar(36)
+  staffUserId   String         @db.VarChar(36)
+  monthPeriod   String         @db.VarChar(10)
+  basicSalary   Decimal        @db.Decimal(12, 2)
+  allowance     Decimal        @default(0.00) @db.Decimal(12, 2)
+  festivalBonus Decimal        @default(0.00) @db.Decimal(12, 2)
+  deduction     Decimal        @default(0.00) @db.Decimal(12, 2)
+  netPay        Decimal        @db.Decimal(12, 2)
+  status        PayrollStatus  @default(DRAFT)
+  paidMethod    PaymentMethod?
+  paidAt        DateTime?
+  note          String?        @db.VarChar(255)
+  createdAt     DateTime       @default(now())
+
+  campus Campus @relation(fields: [campusId], references: [id])
+  staff  User   @relation("PayrollEmployee", fields: [staffUserId], references: [id], onDelete: Cascade)
+
+  @@unique([staffUserId, monthPeriod])
+  @@index([monthPeriod, status])
+  @@map("payroll_records")
 }

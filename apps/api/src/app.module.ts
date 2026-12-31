@@ -10,6 +10,7 @@ import { HealthModule } from './modules/health/health.module';
 import { PublicModule } from './modules/public/public.module';
 import { AdmissionsCmsModule } from './modules/admissions-cms/admissions-cms.module';
 import { SchoolErpModule } from './modules/school-erp/school-erp.module';
+import { Batch2Module } from './modules/batch2/batch2.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 
@@ -23,6 +24,7 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     StudentPortalModule,
     AdmissionsCmsModule,
     SchoolErpModule,
+    Batch2Module,
     PublicModule,
     HealthModule,
   ],

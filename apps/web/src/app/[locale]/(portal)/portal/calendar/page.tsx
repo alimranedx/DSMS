@@ -1,0 +1,105 @@
+'use client';
+
+import { useEffect, useState, use } from 'react';
+import { Calendar, Plus, Trash2, X } from 'lucide-react';
+import { PERMISSIONS, type Locale } from '@ais/shared';
+import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/components/auth-provider';
+
+interface HolidayRow {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  holidayType: string;
+  startDate: string;
+  endDate: string;
+  note: string | null;
+}
+
+export default function HolidayCalendarPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale: raw } = use(params);
+  const locale: Locale = raw === 'bn' ? 'bn' : 'en';
+  const isBn = locale === 'bn';
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE);
+
+  const [rows, setRows] = useState<HolidayRow[]>([]);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
+
+  const load = () => {
+    apiFetch<HolidayRow[]>('/b2/holidays').then(setRows).catch(() => {});
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiFetch('/b2/holidays', { method: 'POST', body: JSON.stringify(form) });
+    setOpen(false);
+    setForm({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
+    load();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold">
+            <Calendar className="h-6 w-6 text-brand-600" />
+            {isBn ? 'একাডেমিক ছুটির ক্যালেন্ডার (২০২৭)' : 'Academic Holiday Calendar (2027)'}
+          </h1>
+          <p className="text-xs text-muted sm:text-sm">
+            {isBn ? 'সাপ্তাহিক ছুটি: প্রতি শুক্রবার ও শনিবার।' : 'Weekly Weekend: Every Friday & Saturday (configured in campus settings).'}
+          </p>
+        </div>
+        {canManage && (
+          <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+            <Plus className="h-4 w-4" /> {isBn ? 'নতুন ছুটি যোগ' : 'Add Holiday'}
+          </button>
+        )}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map((h) => (
+          <div key={h.id} className="rounded-2xl border surface p-5 shadow-card">
+            <div className="flex items-start justify-between gap-2">
+              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                h.holidayType === 'RELIGIOUS' ? 'bg-gold-400/20 text-gold-600' : h.holidayType === 'EVENT' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300' : 'bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300'
+              }`}>
+                {h.holidayType}
+              </span>
+              {canManage && (
+                <button type="button" onClick={async () => { await apiFetch(`/b2/holidays/${h.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+              )}
+            </div>
+            <h3 className="mt-3 text-sm font-extrabold">{isBn ? h.titleBn : h.titleEn}</h3>
+            <div className="mt-1 font-mono text-xs text-muted">
+              {h.startDate.slice(0, 10)}{h.endDate !== h.startDate ? ` → ${h.endDate.slice(0, 10)}` : ''}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">Add Holiday</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+            <input required placeholder="Title (English)" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <input required placeholder="শিরোনাম (বাংলা)" value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <select value={form.holidayType} onChange={(e) => setForm({ ...form, holidayType: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+              <option value="GOVT">GOVT</option><option value="RELIGIOUS">RELIGIOUS</option><option value="VACATION">VACATION</option><option value="EVENT">EVENT</option>
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
+              <input type="date" required value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Save Holiday</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -89,6 +89,14 @@ export default function AdminDashboardPage({ params }: { params: Promise<{ local
     { href: '/portal/notices', icon: Bell, title: isBn ? 'নোটিশ বোর্ড CMS' : 'Notice Board CMS', desc: isBn ? 'পাবলিক ও পোর্টাল নোটিশ' : 'Publish SEO & portal notices' },
     { href: '/portal/hr', icon: UserCog, title: isBn ? 'শিক্ষক ও স্টাফ' : 'Staff & HR', desc: isBn ? 'টিচার/স্টাফ অ্যাকাউন্ট তৈরি' : 'Staff directory & onboarding' },
     { href: '/portal/admin/parent-requests', icon: UserCheck, title: isBn ? 'অভিভাবক ভেরিফিকেশন' : 'Parent Link Queue', desc: summary ? `${summary.pendingLinkRequests} ${isBn ? 'টি অপেক্ষমাণ' : 'pending'}` : '' },
+    { href: '/portal/admin/inquiries', icon: UserCheck, title: isBn ? 'ভর্তি আবেদন CRM' : 'Admission Inquiries CRM', desc: isBn ? 'অনলাইন আবেদন → ১ ক্লিকে ভর্তি' : 'Online leads → 1-click enroll' },
+    { href: '/portal/routine', icon: CalendarCheck, title: isBn ? 'ক্লাস রুটিন' : 'Class Routine Builder', desc: isBn ? 'ডাবল-বুকিং প্রোটেকশনসহ' : 'Conflict-free weekly timetable' },
+    { href: '/portal/calendar', icon: CalendarCheck, title: isBn ? 'ছুটির ক্যালেন্ডার' : 'Holiday Calendar', desc: isBn ? 'শুক্র–শনি ও সরকারি/ধর্মীয় ছুটি' : 'BD Eid, Puja & govt holidays' },
+    { href: '/portal/exams/rubrics', icon: Award, title: isBn ? 'প্লে–কেজি রুব্রিক' : 'Play–KG Rubrics', desc: isBn ? '৭টি দক্ষতার বর্ণনামূলক মূল্যায়ন' : '7-trait early years assessment' },
+    { href: '/portal/admin/promotion', icon: Users, title: isBn ? 'বার্ষিক প্রমোশন' : 'Annual Promotion', desc: isBn ? 'ইতিহাস রেখে বাল্ক প্রমোশন' : 'Bulk promote / repeat wizard' },
+    { href: '/portal/admin/documents', icon: ClipboardList, title: isBn ? 'আইডি / অ্যাডমিট / টিসি' : 'ID / Admit / TC Print', desc: isBn ? 'প্রিন্ট ও PDF ডকুমেন্ট হাব' : 'CR80 ID, Admit Card & TC' },
+    { href: '/portal/hr/payroll', icon: Wallet, title: isBn ? 'ছুটি ও বেতন (ঈদ বোনাস)' : 'Leave & Payroll', desc: isBn ? 'বেতন পরিশোধ → ক্যাশবুক' : 'Eid bonus & auto expense post' },
+    { href: '/portal/admin/audit-logs', icon: ClipboardList, title: isBn ? 'অডিট লগ' : 'Security Audit Logs', desc: isBn ? 'সকল পরিবর্তনের ইতিহাস' : 'Immutable mutation trail' },
     { href: '/portal/admin/roles', icon: KeyRound, title: isBn ? 'রোল ও পারমিশন (RBAC)' : 'Roles & Permissions', desc: isBn ? '১৩টি রোল ও লকড অ্যাডমিন' : 'Dynamic matrix & locked owner' },
   ];
 

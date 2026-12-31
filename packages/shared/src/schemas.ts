@@ -343,6 +343,108 @@ export const createStaffSchema = z
   });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+
+// ============================================================
+// BATCH 2 ZOD SCHEMAS (CRM, Holidays, Routine, Rubrics, Promotion, HR)
+// ============================================================
+
+export const publicAdmissionInquirySchema = z.object({
+  studentNameEn: z.string().trim().min(2).max(150),
+  studentNameBn: z.string().trim().max(150).optional().or(z.literal('')),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER']),
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format'),
+  versionCode: z.enum(['BANGLA', 'ENGLISH']),
+  classLevelId: z.string().trim().min(5),
+  guardianName: z.string().trim().min(2).max(120),
+  guardianPhone: bdPhoneSchema,
+  guardianEmail: optionalEmail,
+  address: z.string().trim().max(400).optional().or(z.literal('')),
+  note: z.string().trim().max(500).optional().or(z.literal('')),
+});
+
+export const updateInquiryStatusSchema = z.object({
+  status: z.enum(['NEW', 'CONTACTED', 'INTERVIEW', 'APPROVED', 'ENROLLED', 'REJECTED']),
+  officeNote: z.string().trim().max(400).optional().or(z.literal('')),
+});
+
+export const convertInquirySchema = z.object({
+  sectionId: z.string().trim().min(5),
+  rollNumber: z.coerce.number().int().min(1).max(500).optional(),
+  brn: z.string().trim().regex(/^\d{17}$/).optional().or(z.literal('')),
+});
+
+export const createHolidaySchema = z.object({
+  titleEn: z.string().trim().min(2).max(150),
+  titleBn: z.string().trim().min(1).max(150),
+  holidayType: z.enum(['GOVT', 'RELIGIOUS', 'VACATION', 'EVENT']),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: z.string().trim().max(300).optional().or(z.literal('')),
+});
+
+export const createRoutineSlotSchema = z.object({
+  sectionId: z.string().trim().min(5),
+  subjectId: z.string().trim().min(5),
+  teacherUserId: z.string().trim().min(5),
+  dayOfWeek: z.enum(['SUN', 'MON', 'TUE', 'WED', 'THU']),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Use HH:MM 24h format'),
+  endTime: z.string().regex(/^\d{2}:\d{2}$/, 'Use HH:MM 24h format'),
+  roomNumber: z.string().trim().max(30).optional().or(z.literal('')),
+});
+
+export const bulkKgRubricSchema = z.object({
+  examId: z.string().trim().min(5),
+  sectionId: z.string().trim().min(5),
+  items: z
+    .array(
+      z.object({
+        studentId: z.string().trim().min(5),
+        handwriting: z.enum(['EXCELLENT', 'VERY_GOOD', 'GOOD', 'NEEDS_PRACTICE']),
+        rhymes: z.enum(['EXCELLENT', 'VERY_GOOD', 'GOOD', 'NEEDS_PRACTICE']),
+        speaking: z.enum(['EXCELLENT', 'VERY_GOOD', 'GOOD', 'NEEDS_PRACTICE']),
+        manners: z.enum(['EXCELLENT', 'VERY_GOOD', 'GOOD', 'NEEDS_PRACTICE']),
+        hygiene: z.enum(['EXCELLENT', 'VERY_GOOD', 'GOOD', 'NEEDS_PRACTICE']),
+        art: z.enum(['EXCELLENT', 'VERY_GOOD', 'GOOD', 'NEEDS_PRACTICE']),
+        participation: z.enum(['EXCELLENT', 'VERY_GOOD', 'GOOD', 'NEEDS_PRACTICE']),
+        teacherNote: z.string().trim().max(300).optional().or(z.literal('')),
+      }),
+    )
+    .min(1),
+});
+
+export const bulkPromoteSchema = z.object({
+  targetYearId: z.string().trim().min(5),
+  targetSectionId: z.string().trim().min(5),
+  action: z.enum(['PROMOTED', 'REPEATED']),
+  studentIds: z.array(z.string().trim().min(5)).min(1),
+  startRollNumber: z.coerce.number().int().min(1).default(1),
+});
+
+export const createStaffLeaveSchema = z.object({
+  leaveType: z.enum(['CASUAL', 'SICK', 'MATERNITY', 'FESTIVAL']),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reason: z.string().trim().min(3).max(400),
+});
+
+export const reviewStaffLeaveSchema = z.object({
+  status: z.enum(['APPROVED', 'REJECTED']),
+  reviewNote: z.string().trim().max(300).optional().or(z.literal('')),
+});
+
+export const createPayrollSchema = z.object({
+  staffUserId: z.string().trim().min(5),
+  monthPeriod: z.string().regex(/^\d{4}-\d{2}$/, 'Use YYYY-MM format'),
+  basicSalary: z.coerce.number().min(0).max(500000),
+  allowance: z.coerce.number().min(0).max(200000).default(0),
+  festivalBonus: z.coerce.number().min(0).max(200000).default(0),
+  deduction: z.coerce.number().min(0).max(200000).default(0),
+  note: z.string().trim().max(255).optional().or(z.literal('')),
+});
+
+export const payPayrollSchema = z.object({
+  method: z.enum(['CASH', 'BKASH', 'NAGAD', 'ROCKET', 'BANK']),
+});
 export type StudentPinLoginInput = z.infer<typeof studentPinLoginSchema>;
 export type RegisterUserInput = z.infer<typeof registerUserSchema>;
 export type ParentClaimRegisterInput = z.infer<typeof parentClaimRegisterSchema>;
