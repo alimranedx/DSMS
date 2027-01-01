@@ -370,6 +370,22 @@ export const updateInquiryStatusSchema = z.object({
   officeNote: z.string().trim().max(400).optional().or(z.literal('')),
 });
 
+export const updateInquirySchema = z.object({
+  studentNameEn: z.string().trim().min(2).max(150),
+  studentNameBn: z.string().trim().max(150).optional().or(z.literal('')),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER']),
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format'),
+  versionCode: z.enum(['BANGLA', 'ENGLISH']),
+  classLevelId: z.string().trim().min(5),
+  guardianName: z.string().trim().min(2).max(120),
+  guardianPhone: bdPhoneSchema,
+  guardianEmail: optionalEmail,
+  address: z.string().trim().max(400).optional().or(z.literal('')),
+  note: z.string().trim().max(500).optional().or(z.literal('')),
+  officeNote: z.string().trim().max(400).optional().or(z.literal('')),
+  status: z.enum(['NEW', 'CONTACTED', 'INTERVIEW', 'APPROVED', 'REJECTED']),
+});
+
 export const convertInquirySchema = z.object({
   sectionId: z.string().trim().min(5),
   rollNumber: z.coerce.number().int().min(1).max(500).optional(),

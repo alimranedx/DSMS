@@ -90,6 +90,66 @@ export class Batch2Service {
     });
   }
 
+  async updateInquiry(
+    id: string,
+    body: {
+      studentNameEn: string;
+      studentNameBn?: string;
+      gender: 'MALE' | 'FEMALE' | 'OTHER';
+      dateOfBirth: string;
+      versionCode: 'BANGLA' | 'ENGLISH';
+      classLevelId: string;
+      guardianName: string;
+      guardianPhone: string;
+      guardianEmail?: string;
+      address?: string;
+      note?: string;
+      officeNote?: string;
+      status: InquiryStatus;
+    },
+    actorUserId: string,
+  ) {
+    const existing = await this.prisma.admissionInquiry.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Inquiry not found');
+    if (existing.status === 'ENROLLED') {
+      throw new BadRequestException('Cannot edit an already enrolled inquiry');
+    }
+
+    const updated = await this.prisma.admissionInquiry.update({
+      where: { id },
+      data: {
+        studentNameEn: body.studentNameEn.trim(),
+        studentNameBn: body.studentNameBn?.trim() || null,
+        gender: body.gender,
+        dateOfBirth: new Date(`${body.dateOfBirth}T00:00:00.000Z`),
+        versionCode: body.versionCode,
+        classLevelId: body.classLevelId,
+        guardianName: body.guardianName.trim(),
+        guardianPhone: body.guardianPhone.trim(),
+        guardianEmail: body.guardianEmail?.trim().toLowerCase() || null,
+        address: body.address?.trim() || null,
+        note: body.note?.trim() || null,
+        officeNote: body.officeNote?.trim() || null,
+        status: body.status,
+      },
+      include: { classLevel: true },
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'INQUIRY_UPDATED',
+      targetType: 'AdmissionInquiry',
+      targetId: id,
+      afterJson: {
+        studentNameEn: updated.studentNameEn,
+        status: updated.status,
+        classLevelId: updated.classLevelId,
+      },
+    });
+
+    return updated;
+  }
+
   async convertInquiryToStudent(
     inquiryId: string,
     body: { sectionId: string; rollNumber?: number; brn?: string },

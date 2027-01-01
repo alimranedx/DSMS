@@ -11,6 +11,7 @@ import {
   payPayrollSchema,
   PERMISSIONS,
   reviewStaffLeaveSchema,
+  updateInquirySchema,
   updateInquiryStatusSchema,
 } from '@ais/shared';
 import type { InquiryStatus } from '@prisma/client';
@@ -39,6 +40,16 @@ export class Batch2Controller {
     @Body(new ZodValidationPipe(updateInquiryStatusSchema)) body: any,
   ) {
     return this.service.updateInquiryStatus(id, body.status, body.officeNote);
+  }
+
+  @Patch('inquiries/:id')
+  @RequirePermission(PERMISSIONS.CMS_INQUIRY_MANAGE)
+  updateInquiry(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateInquirySchema)) body: any,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.updateInquiry(id, body, user.userId);
   }
 
   @Post('inquiries/:id/convert')
