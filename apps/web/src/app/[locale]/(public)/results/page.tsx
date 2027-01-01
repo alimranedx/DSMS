@@ -96,12 +96,27 @@ export default function PublicResultsPage({ params }: { params: Promise<{ locale
             : 'Enter Student ID, Exam, and Date of Birth for privacy-protected result lookup.'}
         </p>
 
-        <form onSubmit={search} className="mt-6 grid gap-3 sm:grid-cols-3">
-          <input required placeholder="AIS-2027-BV-301" value={studentCode} onChange={(e) => setStudentCode(e.target.value.toUpperCase())} className="rounded-xl border surface px-3.5 py-2.5 text-sm font-mono uppercase" />
-          <select required value={examId} onChange={(e) => setExamId(e.target.value)} className="rounded-xl border surface px-3.5 py-2.5 text-sm">
-            {exams.map((ex) => <option key={ex.id} value={ex.id}>{isBn ? ex.nameBn : ex.nameEn}</option>)}
-          </select>
-          <input type="date" required value={dob} onChange={(e) => setDob(e.target.value)} className="rounded-xl border surface px-3.5 py-2.5 text-sm" />
+        <form onSubmit={search} className="mt-6 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="res-code" className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              {isBn ? 'শিক্ষার্থী আইডি (Student ID) *' : 'Student ID *'}
+            </label>
+            <input id="res-code" required placeholder="AIS-2027-EV-501" value={studentCode} onChange={(e) => setStudentCode(e.target.value.toUpperCase())} className="w-full rounded-xl border surface px-3.5 py-2.5 text-sm font-mono uppercase outline-none focus:border-brand-500" />
+          </div>
+          <div>
+            <label htmlFor="res-exam" className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              {isBn ? 'পরীক্ষা *' : 'Examination *'}
+            </label>
+            <select id="res-exam" required value={examId} onChange={(e) => setExamId(e.target.value)} className="w-full rounded-xl border surface px-3.5 py-2.5 text-sm outline-none focus:border-brand-500">
+              {exams.map((ex) => <option key={ex.id} value={ex.id}>{isBn ? ex.nameBn : ex.nameEn}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="res-dob" className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              {isBn ? 'শিক্ষার্থীর জন্ম তারিখ *' : 'Student Date of Birth *'}
+            </label>
+            <input id="res-dob" type="date" required value={dob} onChange={(e) => setDob(e.target.value)} className="w-full rounded-xl border surface px-3.5 py-2.5 text-sm outline-none focus:border-brand-500" />
+          </div>
           <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-bold text-white hover:bg-brand-800 sm:col-span-3">
             <Search className="h-4 w-4" /> {isBn ? 'ফলাফল খুঁজুন' : 'View Report Card'}
           </button>

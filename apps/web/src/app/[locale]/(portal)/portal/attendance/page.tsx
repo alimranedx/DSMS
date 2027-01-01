@@ -92,16 +92,22 @@ export default function AttendancePage({ params }: { params: Promise<{ locale: s
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="rounded-xl border surface px-3.5 py-2 text-sm font-semibold">
-          {sections.map((s) => (
-            <option key={s.id} value={s.id}>
-              {isBn ? s.classLevel.nameBn : s.classLevel.nameEn} - {s.name} ({s.version.nameEn})
-            </option>
-          ))}
-        </select>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-xl border surface px-3.5 py-2 text-sm font-semibold" />
-        <div className="flex gap-2 text-xs font-bold">
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি ও সেকশন' : 'Class & Section'}</label>
+          <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="rounded-xl border surface px-3.5 py-2 text-sm font-semibold">
+            {sections.map((s) => (
+              <option key={s.id} value={s.id}>
+                {isBn ? s.classLevel.nameBn : s.classLevel.nameEn} - {s.name} ({s.version.nameEn})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'হাজিরার তারিখ' : 'Attendance Date'}</label>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-xl border surface px-3.5 py-2 text-sm font-semibold" />
+        </div>
+        <div className="flex gap-2 pb-1 text-xs font-bold">
           <span className="rounded-full bg-brand-100 px-3 py-1 text-brand-800 dark:bg-brand-950 dark:text-brand-300">P: {counts.PRESENT}</span>
           <span className="rounded-full bg-rose-100 px-3 py-1 text-rose-800 dark:bg-rose-950 dark:text-rose-300">A: {counts.ABSENT}</span>
           <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800 dark:bg-amber-950 dark:text-amber-300">L: {counts.LATE}</span>

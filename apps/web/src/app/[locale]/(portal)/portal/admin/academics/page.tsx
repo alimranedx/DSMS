@@ -158,22 +158,40 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
       {secModal && data && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitSection} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h3 className="font-extrabold">Add Section</h3><button type="button" onClick={() => setSecModal(false)}><X className="h-5 w-5" /></button></div>
-            <select value={secForm.versionId} onChange={(e) => setSecForm({ ...secForm, versionId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {data.versions.map((v) => <option key={v.id} value={v.id}>{v.nameEn}</option>)}
-            </select>
-            <select value={secForm.shiftId} onChange={(e) => setSecForm({ ...secForm, shiftId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {data.shifts.map((s) => <option key={s.id} value={s.id}>{s.nameEn}</option>)}
-            </select>
-            <select value={secForm.classLevelId} onChange={(e) => setSecForm({ ...secForm, classLevelId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {data.classes.map((c) => <option key={c.id} value={c.id}>{c.nameEn}</option>)}
-            </select>
-            <input required placeholder="Section name (e.g. Tulip, A)" value={secForm.name} onChange={(e) => setSecForm({ ...secForm, name: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <div className="grid grid-cols-2 gap-2">
-              <input type="number" min={5} placeholder="Capacity" value={secForm.capacity} onChange={(e) => setSecForm({ ...secForm, capacity: Number(e.target.value) })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-              <input placeholder="Room (e.g. 102)" value={secForm.roomNumber} onChange={(e) => setSecForm({ ...secForm, roomNumber: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <div className="flex items-center justify-between"><h3 className="font-extrabold">{isBn ? 'নতুন সেকশন যোগ করুন' : 'Add Section'}</h3><button type="button" onClick={() => setSecModal(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ভার্সন *' : 'Academic Version *'}</label>
+              <select value={secForm.versionId} onChange={(e) => setSecForm({ ...secForm, versionId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {data.versions.map((v) => <option key={v.id} value={v.id}>{isBn ? v.nameBn : v.nameEn}</option>)}
+              </select>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Create Section</button>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিফট *' : 'Shift *'}</label>
+              <select value={secForm.shiftId} onChange={(e) => setSecForm({ ...secForm, shiftId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {data.shifts.map((s) => <option key={s.id} value={s.id}>{isBn ? s.nameBn : s.nameEn}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি *' : 'Class Level *'}</label>
+              <select value={secForm.classLevelId} onChange={(e) => setSecForm({ ...secForm, classLevelId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {data.classes.map((c) => <option key={c.id} value={c.id}>{isBn ? c.nameBn : c.nameEn}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'সেকশনের নাম *' : 'Section Name *'}</label>
+              <input required placeholder="e.g. Tulip, Shapla, A" value={secForm.name} onChange={(e) => setSecForm({ ...secForm, name: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'আসন সংখ্যা *' : 'Capacity *'}</label>
+                <input type="number" min={5} placeholder="35" value={secForm.capacity} onChange={(e) => setSecForm({ ...secForm, capacity: Number(e.target.value) })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'রুম নম্বর' : 'Room Number'}</label>
+                <input placeholder="e.g. 102" value={secForm.roomNumber} onChange={(e) => setSecForm({ ...secForm, roomNumber: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'সেকশন তৈরি করুন' : 'Create Section'}</button>
           </form>
         </div>
       )}
@@ -182,12 +200,24 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
       {subjModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitSubject} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h3 className="font-extrabold">Add Subject</h3><button type="button" onClick={() => setSubjModal(false)}><X className="h-5 w-5" /></button></div>
-            <input required placeholder="Code (e.g. BGS)" value={subjForm.code} onChange={(e) => setSubjForm({ ...subjForm, code: e.target.value.toUpperCase() })} className="w-full rounded-xl border surface px-3 py-2 text-sm font-mono uppercase" />
-            <input required placeholder="Name (English)" value={subjForm.nameEn} onChange={(e) => setSubjForm({ ...subjForm, nameEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <input required placeholder="নাম (বাংলা)" value={subjForm.nameBn} onChange={(e) => setSubjForm({ ...subjForm, nameBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <input placeholder="Religion routing (optional, e.g. Hindu)" value={subjForm.religion} onChange={(e) => setSubjForm({ ...subjForm, religion: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Create Subject</button>
+            <div className="flex items-center justify-between"><h3 className="font-extrabold">{isBn ? 'নতুন বিষয় যোগ করুন' : 'Add Subject'}</h3><button type="button" onClick={() => setSubjModal(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিষয়ের কোড *' : 'Subject Code *'}</label>
+              <input required placeholder="e.g. BGS" value={subjForm.code} onChange={(e) => setSubjForm({ ...subjForm, code: e.target.value.toUpperCase() })} className="w-full rounded-xl border surface px-3 py-2 text-sm font-mono uppercase" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'নাম (ইংরেজি) *' : 'Subject Name (English) *'}</label>
+              <input required placeholder="e.g. Bangladesh & Global Studies" value={subjForm.nameEn} onChange={(e) => setSubjForm({ ...subjForm, nameEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'নাম (বাংলা) *' : 'Subject Name (বাংলা) *'}</label>
+              <input required placeholder="যেমন: বাংলাদেশ ও বিশ্বপরিচয়" value={subjForm.nameBn} onChange={(e) => setSubjForm({ ...subjForm, nameBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ধর্ম ভিত্তিক বিষয় (ঐচ্ছিক)' : 'Religion Routing (optional)'}</label>
+              <input placeholder="e.g. Islam, Hindu" value={subjForm.religion} onChange={(e) => setSubjForm({ ...subjForm, religion: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'বিষয় তৈরি করুন' : 'Create Subject'}</button>
           </form>
         </div>
       )}

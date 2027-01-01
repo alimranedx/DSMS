@@ -217,16 +217,28 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
       {genModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitGen} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Generate Monthly Section Invoices</h2><button type="button" onClick={() => setGenModal(false)}><X className="h-5 w-5" /></button></div>
-            <select value={genForm.sectionId} onChange={(e) => setGenForm({ ...genForm, sectionId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name} ({s.version.nameEn})</option>)}
-            </select>
-            <input required value={genForm.title} onChange={(e) => setGenForm({ ...genForm, title: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <div className="grid grid-cols-2 gap-2">
-              <input required placeholder="YYYY-MM" value={genForm.billingPeriod} onChange={(e) => setGenForm({ ...genForm, billingPeriod: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <input type="number" required min={1} value={genForm.amountDue} onChange={(e) => setGenForm({ ...genForm, amountDue: Number(e.target.value) })} className="rounded-xl border surface px-3 py-2 text-sm" />
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'সেকশন ইনভয়েস তৈরি করুন' : 'Generate Monthly Section Invoices'}</h2><button type="button" onClick={() => setGenModal(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি ও সেকশন *' : 'Class & Section *'}</label>
+              <select value={genForm.sectionId} onChange={(e) => setGenForm({ ...genForm, sectionId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name} ({s.version.nameEn})</option>)}
+              </select>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Generate Invoices</button>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ফি-এর বিবরণ *' : 'Invoice Title *'}</label>
+              <input required placeholder="e.g. Tuition Fee — February 2027" value={genForm.title} onChange={(e) => setGenForm({ ...genForm, title: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিলিং মাস *' : 'Billing Month *'}</label>
+                <input required placeholder="YYYY-MM" value={genForm.billingPeriod} onChange={(e) => setGenForm({ ...genForm, billingPeriod: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পরিমাণ (৳) *' : 'Amount Due (৳) *'}</label>
+                <input type="number" required min={1} placeholder="2500" value={genForm.amountDue} onChange={(e) => setGenForm({ ...genForm, amountDue: Number(e.target.value) })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'ইনভয়েস তৈরি করুন' : 'Generate Invoices'}</button>
           </form>
         </div>
       )}
@@ -235,14 +247,23 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
       {payInv && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitPay} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Collect Payment · {payInv.student.nameEn}</h2><button type="button" onClick={() => setPayInv(null)}><X className="h-5 w-5" /></button></div>
-            <div className="rounded-xl surface-muted p-3 text-xs">Balance due: <strong>৳ {payInv.balance}</strong></div>
-            <input type="number" required min={1} max={payInv.balance} value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: Number(e.target.value) })} className="w-full rounded-xl border surface px-3 py-2 text-sm font-bold" />
-            <select value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              <option value="CASH">Cash</option><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option><option value="ROCKET">Rocket</option><option value="BANK">Bank Deposit</option>
-            </select>
-            <input placeholder="TxID / Reference (optional)" value={payForm.txReference} onChange={(e) => setPayForm({ ...payForm, txReference: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Confirm Payment & Issue Receipt</button>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'ফি আদায়' : 'Collect Payment'} · {payInv.student.nameEn}</h2><button type="button" onClick={() => setPayInv(null)}><X className="h-5 w-5" /></button></div>
+            <div className="rounded-xl surface-muted p-3 text-xs">{isBn ? 'বকেয়া পরিমাণ:' : 'Balance due:'} <strong>৳ {payInv.balance}</strong></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'আদায়কৃত পরিমাণ (৳) *' : 'Payment Amount (৳) *'}</label>
+              <input type="number" required min={1} max={payInv.balance} value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: Number(e.target.value) })} className="w-full rounded-xl border surface px-3 py-2 text-sm font-bold" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পেমেন্ট মাধ্যম *' : 'Payment Method *'}</label>
+              <select value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                <option value="CASH">Cash</option><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option><option value="ROCKET">Rocket</option><option value="BANK">Bank Deposit</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'TxID / রেফারেন্স (ঐচ্ছিক)' : 'TxID / Reference (optional)'}</label>
+              <input placeholder="e.g. BK7X92DEMO" value={payForm.txReference} onChange={(e) => setPayForm({ ...payForm, txReference: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'পেমেন্ট নিশ্চিত ও রসিদ ইস্যু করুন' : 'Confirm Payment & Issue Receipt'}</button>
           </form>
         </div>
       )}

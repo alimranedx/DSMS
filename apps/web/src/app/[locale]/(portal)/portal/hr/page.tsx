@@ -153,43 +153,56 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
               </div>
             )}
 
-            <input
-              required
-              autoComplete="off"
-              placeholder={isBn ? 'পূর্ণ নাম' : 'Full Name'}
-              value={form.fullName}
-              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-              className="w-full rounded-xl border surface px-3 py-2 text-sm"
-            />
-            <input
-              autoComplete="off"
-              name="staff-new-email"
-              placeholder={isBn ? 'ইমেইল (অথবা ফোন)' : 'Email (or Phone)'}
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="w-full rounded-xl border surface px-3 py-2 text-sm"
-            />
-            <input
-              autoComplete="off"
-              name="staff-new-phone"
-              placeholder={isBn ? 'ফোন 01XXXXXXXXX (অথবা ইমেইল)' : 'Phone 01XXXXXXXXX (or Email)'}
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className="w-full rounded-xl border surface px-3 py-2 text-sm"
-            />
-            <input
-              required
-              autoComplete="new-password"
-              name="staff-new-password"
-              type="password"
-              minLength={6}
-              placeholder={isBn ? 'প্রাথমিক পাসওয়ার্ড' : 'Initial Password'}
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className="w-full rounded-xl border surface px-3 py-2 text-sm"
-            />
             <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পূর্ণ নাম *' : 'Full Name *'}</label>
+              <input
+                required
+                autoComplete="off"
+                placeholder={isBn ? 'যেমন: মো. রাশেদুল হাসান' : 'e.g. Mr. Rashidul Hasan'}
+                value={form.fullName}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                className="w-full rounded-xl border surface px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ইমেইল (অথবা ফোন)' : 'Email (or Phone)'}</label>
+              <input
+                autoComplete="off"
+                name="staff-new-email"
+                placeholder="name@ais.edu.bd"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="w-full rounded-xl border surface px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'মোবাইল নম্বর (অথবা ইমেইল)' : 'Phone Number (or Email)'}</label>
+              <input
+                autoComplete="off"
+                name="staff-new-phone"
+                placeholder="01XXXXXXXXX"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                className="w-full rounded-xl border surface px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'প্রাথমিক পাসওয়ার্ড *' : 'Initial Password *'}</label>
+              <input
+                required
+                autoComplete="new-password"
+                name="staff-new-password"
+                type="password"
+                minLength={6}
+                placeholder={isBn ? 'কমপক্ষে ৬ অক্ষর' : 'Minimum 6 characters'}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                className="w-full rounded-xl border surface px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পদবি / রোল *' : 'Staff Role *'}</label>
               <select
                 value={form.roleCode}
                 onChange={(e) => setForm({ ...form, roleCode: e.target.value })}

@@ -153,16 +153,28 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
       {leaveOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitLeave} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Apply Leave</h2><button type="button" onClick={() => setLeaveOpen(false)}><X className="h-5 w-5" /></button></div>
-            <select value={leaveForm.leaveType} onChange={(e) => setLeaveForm({ ...leaveForm, leaveType: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              <option value="CASUAL">Casual</option><option value="SICK">Sick</option><option value="MATERNITY">Maternity</option><option value="FESTIVAL">Festival</option>
-            </select>
-            <div className="grid grid-cols-2 gap-2">
-              <input type="date" required value={leaveForm.startDate} onChange={(e) => setLeaveForm({ ...leaveForm, startDate: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <input type="date" required value={leaveForm.endDate} onChange={(e) => setLeaveForm({ ...leaveForm, endDate: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'ছুটির আবেদন' : 'Apply Leave'}</h2><button type="button" onClick={() => setLeaveOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ছুটির ধরন *' : 'Leave Type *'}</label>
+              <select value={leaveForm.leaveType} onChange={(e) => setLeaveForm({ ...leaveForm, leaveType: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                <option value="CASUAL">Casual</option><option value="SICK">Sick</option><option value="MATERNITY">Maternity</option><option value="FESTIVAL">Festival</option>
+              </select>
             </div>
-            <textarea required rows={2} placeholder="Reason..." value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Submit Request</button>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শুরুর তারিখ *' : 'From Date *'}</label>
+                <input type="date" required value={leaveForm.startDate} onChange={(e) => setLeaveForm({ ...leaveForm, startDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শেষের তারিখ *' : 'To Date *'}</label>
+                <input type="date" required value={leaveForm.endDate} onChange={(e) => setLeaveForm({ ...leaveForm, endDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ছুটির কারণ *' : 'Reason *'}</label>
+              <textarea required rows={2} placeholder={isBn ? 'ছুটির কারণ লিখুন...' : 'Explain reason for leave...'} value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'আবেদন জমা দিন' : 'Submit Request'}</button>
           </form>
         </div>
       )}
@@ -170,11 +182,17 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
       {payOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitPayroll} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Create Payroll Draft</h2><button type="button" onClick={() => setPayOpen(false)}><X className="h-5 w-5" /></button></div>
-            <select value={payForm.staffUserId} onChange={(e) => setPayForm({ ...payForm, staffUserId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {staff.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
-            </select>
-            <input required placeholder="YYYY-MM" value={payForm.monthPeriod} onChange={(e) => setPayForm({ ...payForm, monthPeriod: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'বেতন খসড়া তৈরি করুন' : 'Create Payroll Draft'}</h2><button type="button" onClick={() => setPayOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিক্ষক / স্টাফ *' : 'Staff Member *'}</label>
+              <select value={payForm.staffUserId} onChange={(e) => setPayForm({ ...payForm, staffUserId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {staff.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বেতনের মাস *' : 'Month Period *'}</label>
+              <input required placeholder="YYYY-MM" value={payForm.monthPeriod} onChange={(e) => setPayForm({ ...payForm, monthPeriod: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs font-semibold">Basic<input type="number" value={payForm.basicSalary} onChange={(e) => setPayForm({ ...payForm, basicSalary: Number(e.target.value) })} className="mt-1 w-full rounded-xl border surface px-3 py-2 text-sm" /></label>
               <label className="text-xs font-semibold">Allowance<input type="number" value={payForm.allowance} onChange={(e) => setPayForm({ ...payForm, allowance: Number(e.target.value) })} className="mt-1 w-full rounded-xl border surface px-3 py-2 text-sm" /></label>

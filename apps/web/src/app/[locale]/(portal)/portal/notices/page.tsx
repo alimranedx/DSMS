@@ -84,17 +84,32 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submit} className="w-full max-w-lg space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Publish Notice</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
-            <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              <option value="PUBLIC">PUBLIC (Homepage SEO + Portal)</option><option value="ALL_PORTAL">ALL PORTAL (Parents, Kids, Staff)</option><option value="STAFF">STAFF Only</option>
-            </select>
-            <input required placeholder="Title (English)" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <input required placeholder="শিরোনাম (বাংলা)" value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <textarea required rows={3} placeholder="Details (English)" value={form.bodyEn} onChange={(e) => setForm({ ...form, bodyEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <textarea required rows={3} placeholder="বিস্তারিত (বাংলা)" value={form.bodyBn} onChange={(e) => setForm({ ...form, bodyBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={form.isPinned} onChange={(e) => setForm({ ...form, isPinned: e.target.checked })} /> Pin to top</label>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Publish</button>
+          <form onSubmit={submit} className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন নোটিশ প্রকাশ করুন' : 'Publish Notice'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'কাদের জন্য *' : 'Audience *'}</label>
+              <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                <option value="PUBLIC">PUBLIC (Homepage SEO + Portal)</option><option value="ALL_PORTAL">ALL PORTAL (Parents, Kids, Staff)</option><option value="STAFF">STAFF Only</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিরোনাম (ইংরেজি) *' : 'Title (English) *'}</label>
+              <input required placeholder="e.g. Annual Sports Week 2027" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিরোনাম (বাংলা) *' : 'Title (বাংলা) *'}</label>
+              <input required placeholder="যেমন: বার্ষিক ক্রীড়া সপ্তাহ ২০২৭" value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিস্তারিত (ইংরেজি) *' : 'Details (English) *'}</label>
+              <textarea required rows={3} placeholder="Write the full announcement in English..." value={form.bodyEn} onChange={(e) => setForm({ ...form, bodyEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিস্তারিত (বাংলা) *' : 'Details (বাংলা) *'}</label>
+              <textarea required rows={3} placeholder="পূর্ণাঙ্গ ঘোষণা বাংলায় লিখুন..." value={form.bodyBn} onChange={(e) => setForm({ ...form, bodyBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={form.isPinned} onChange={(e) => setForm({ ...form, isPinned: e.target.checked })} /> {isBn ? 'উপরে পিন করে রাখুন' : 'Pin to top'}</label>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'প্রকাশ করুন' : 'Publish'}</button>
           </form>
         </div>
       )}

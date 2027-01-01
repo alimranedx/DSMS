@@ -105,23 +105,44 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submit} className="w-full max-w-lg space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Post Homework</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submit} className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন হোমওয়ার্ক দিন' : 'Post Homework'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <select value={form.sectionId} onChange={(e) => setForm({ ...form, sectionId: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm">
-                {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name}</option>)}
-              </select>
-              <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm">
-                <option value="">General / All</option>
-                {subjects.map((s) => <option key={s.id} value={s.id}>{s.nameEn}</option>)}
-              </select>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি ও সেকশন *' : 'Class & Section *'}</label>
+                <select value={form.sectionId} onChange={(e) => setForm({ ...form, sectionId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                  {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিষয়' : 'Subject'}</label>
+                <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                  <option value="">General / All</option>
+                  {subjects.map((s) => <option key={s.id} value={s.id}>{s.nameEn}</option>)}
+                </select>
+              </div>
             </div>
-            <input required placeholder="Title (English)" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <input required placeholder="শিরোনাম (বাংলা)" value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <textarea required rows={2} placeholder="Details (English)" value={form.bodyEn} onChange={(e) => setForm({ ...form, bodyEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <textarea required rows={2} placeholder="বিস্তারিত (বাংলা)" value={form.bodyBn} onChange={(e) => setForm({ ...form, bodyBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Post Diary</button>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিরোনাম (ইংরেজি) *' : 'Title (English) *'}</label>
+              <input required placeholder="e.g. Multiplication Table (6 to 9)" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিরোনাম (বাংলা) *' : 'Title (বাংলা) *'}</label>
+              <input required placeholder="যেমন: নামতা অনুশীলন (৬ থেকে ৯)" value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিস্তারিত (ইংরেজি) *' : 'Instructions (English) *'}</label>
+              <textarea required rows={2} placeholder="Write homework instructions..." value={form.bodyEn} onChange={(e) => setForm({ ...form, bodyEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিস্তারিত (বাংলা) *' : 'Instructions (বাংলা) *'}</label>
+              <textarea required rows={2} placeholder="বাড়ির কাজের নির্দেশনা বাংলায় লিখুন..." value={form.bodyBn} onChange={(e) => setForm({ ...form, bodyBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'জমা দেওয়ার তারিখ' : 'Due Date'}</label>
+              <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'ডায়েরি প্রকাশ করুন' : 'Post Diary'}</button>
           </form>
         </div>
       )}

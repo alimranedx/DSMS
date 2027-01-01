@@ -129,21 +129,36 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Add Routine Period</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
-            <select value={form.dayOfWeek} onChange={(e) => setForm({ ...form, dayOfWeek: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-            <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {subjects.map((s) => <option key={s.id} value={s.id}>{s.nameEn}</option>)}
-            </select>
-            <select value={form.teacherUserId} onChange={(e) => setForm({ ...form, teacherUserId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {staff.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
-            </select>
-            <div className="grid grid-cols-2 gap-2">
-              <input type="time" required value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <input type="time" required value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'রুটিনে পিরিয়ড যোগ করুন' : 'Add Routine Period'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বার *' : 'Day of Week *'}</label>
+              <select value={form.dayOfWeek} onChange={(e) => setForm({ ...form, dayOfWeek: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Save Slot</button>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিষয় *' : 'Subject *'}</label>
+              <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {subjects.map((s) => <option key={s.id} value={s.id}>{isBn ? s.nameEn : s.nameEn}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিক্ষক *' : 'Teacher *'}</label>
+              <select value={form.teacherUserId} onChange={(e) => setForm({ ...form, teacherUserId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {staff.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শুরুর সময় *' : 'Start Time *'}</label>
+                <input type="time" required value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শেষের সময় *' : 'End Time *'}</label>
+                <input type="time" required value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'পিরিয়ড সংরক্ষণ করুন' : 'Save Slot'}</button>
           </form>
         </div>
       )}

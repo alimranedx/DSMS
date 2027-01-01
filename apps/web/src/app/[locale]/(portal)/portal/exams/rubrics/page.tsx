@@ -76,13 +76,19 @@ export default function KgRubricsPage({ params }: { params: Promise<{ locale: st
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <select value={examId} onChange={(e) => setExamId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
-          {exams.map((e) => <option key={e.id} value={e.id}>{e.nameEn}</option>)}
-        </select>
-        <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
-          {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name}</option>)}
-        </select>
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পরীক্ষা' : 'Examination'}</label>
+          <select value={examId} onChange={(e) => setExamId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
+            {exams.map((e) => <option key={e.id} value={e.id}>{e.nameEn}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি ও সেকশন' : 'Class & Section'}</label>
+          <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
+            {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name}</option>)}
+          </select>
+        </div>
       </div>
 
       {saved && <div className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-bold text-brand-800"><Check className="h-4 w-4" /> Rubrics saved!</div>}

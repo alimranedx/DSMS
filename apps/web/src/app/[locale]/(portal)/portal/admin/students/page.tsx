@@ -211,30 +211,60 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
 
       {admitOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submitAdmit} className="max-h-[90vh] w-full max-w-xl space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">Admit New Student</h2><button type="button" onClick={() => setAdmitOpen(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submitAdmit} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">{isBn ? 'নতুন শিক্ষার্থী ভর্তি' : 'Admit New Student'}</h2><button type="button" onClick={() => setAdmitOpen(false)}><X className="h-5 w-5" /></button></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <input required placeholder="Student Name (English)" value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <input required placeholder="শিক্ষার্থীর নাম (বাংলা)" value={form.nameBn} onChange={(e) => setForm({ ...form, nameBn: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm">
-                <option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option>
-              </select>
-              <input type="date" required value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <input placeholder="17-digit BRN (optional)" maxLength={17} value={form.brn} onChange={(e) => setForm({ ...form, brn: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <select value={form.sectionId} onChange={(e) => setForm({ ...form, sectionId: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm">
-                {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name} ({s.version.nameEn})</option>)}
-              </select>
-              <input type="number" placeholder="Roll No." value={form.rollNumber} onChange={(e) => setForm({ ...form, rollNumber: Number(e.target.value) })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <input placeholder="Blood Group (e.g. O+)" value={form.bloodGroup} onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-            </div>
-            <div className="border-t pt-3 dark:border-slate-800">
-              <div className="mb-2 text-xs font-bold uppercase text-muted">Primary Guardian Info</div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <input required placeholder="Guardian Full Name" value={form.guardianName} onChange={(e) => setForm({ ...form, guardianName: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-                <input required placeholder="Guardian Phone (01XXXXXXXXX)" value={form.guardianPhone} onChange={(e) => setForm({ ...form, guardianPhone: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিক্ষার্থীর নাম (ইংরেজি) *' : 'Student Name (English) *'}</label>
+                <input required placeholder="e.g. Ayaan Rahman" value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিক্ষার্থীর নাম (বাংলা) *' : 'Student Name (বাংলা) *'}</label>
+                <input required placeholder="যেমন: আয়ান রহমান" value={form.nameBn} onChange={(e) => setForm({ ...form, nameBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'লিঙ্গ *' : 'Gender *'}</label>
+                <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                  <option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'জন্ম তারিখ *' : 'Date of Birth *'}</label>
+                <input type="date" required value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? '১৭ ডিজিটের BRN (ঐচ্ছিক)' : '17-digit Birth Reg. No. (optional)'}</label>
+                <input placeholder="202026XXXXXXXXXXX" maxLength={17} value={form.brn} onChange={(e) => setForm({ ...form, brn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি ও সেকশন *' : 'Class & Section *'}</label>
+                <select value={form.sectionId} onChange={(e) => setForm({ ...form, sectionId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                  {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name} ({s.version.nameEn})</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'রোল নম্বর' : 'Roll Number'}</label>
+                <input type="number" placeholder="1" value={form.rollNumber} onChange={(e) => setForm({ ...form, rollNumber: Number(e.target.value) })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'রক্তের গ্রুপ' : 'Blood Group'}</label>
+                <input placeholder="e.g. O+" value={form.bloodGroup} onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
               </div>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-3 text-sm font-bold text-white">Complete Admission & Generate Claim Code</button>
+            <div className="border-t pt-3 dark:border-slate-800">
+              <div className="mb-2 text-xs font-bold uppercase text-muted">{isBn ? 'প্রাথমিক অভিভাবকের তথ্য' : 'Primary Guardian Info'}</div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'অভিভাবকের নাম *' : 'Guardian Full Name *'}</label>
+                  <input required placeholder="e.g. Md. Karim Rahman" value={form.guardianName} onChange={(e) => setForm({ ...form, guardianName: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'অভিভাবকের মোবাইল *' : 'Guardian Phone *'}</label>
+                  <input required placeholder="01XXXXXXXXX" value={form.guardianPhone} onChange={(e) => setForm({ ...form, guardianPhone: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+                </div>
+              </div>
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-3 text-sm font-bold text-white">{isBn ? 'ভর্তি সম্পন্ন ও Claim Code তৈরি করুন' : 'Complete Admission & Generate Claim Code'}</button>
           </form>
         </div>
       )}

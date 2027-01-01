@@ -111,22 +111,40 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">New Cashbook Entry</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
-            <div className="grid grid-cols-2 gap-2">
-              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm">
-                <option value="EXPENSE">EXPENSE</option><option value="INCOME">INCOME</option>
-              </select>
-              <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm">
-                <option value="CASH">Cash</option><option value="BANK">Bank</option><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option>
-              </select>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন ক্যাশবুক এন্ট্রি' : 'New Cashbook Entry'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ধরন *' : 'Type *'}</label>
+                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                  <option value="EXPENSE">{isBn ? 'ব্যয় (EXPENSE)' : 'EXPENSE'}</option><option value="INCOME">{isBn ? 'আয় (INCOME)' : 'INCOME'}</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'মাধ্যম *' : 'Payment Method *'}</label>
+                <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                  <option value="CASH">Cash</option><option value="BANK">Bank</option><option value="BKASH">bKash</option><option value="NAGAD">Nagad</option>
+                </select>
+              </div>
             </div>
-            <input required placeholder="Category (Salary, Rent, Utilities, Van Fuel...)" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <input required placeholder="Description / Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <div className="grid grid-cols-2 gap-2">
-              <input type="number" required min={1} placeholder="Amount" value={form.amount} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <input type="date" required value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'খাত / ক্যাটাগরি *' : 'Category *'}</label>
+              <input required placeholder={isBn ? 'যেমন: বেতন, বাড়ি ভাড়া, বিদ্যুৎ' : 'e.g. Salary, Rent, Utilities, Van Fuel'} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Save Entry</button>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিবরণ *' : 'Description / Title *'}</label>
+              <input required placeholder={isBn ? 'যেমন: জানুয়ারি বিদ্যুৎ বিল' : 'e.g. January electricity bill'} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পরিমাণ (৳) *' : 'Amount (৳) *'}</label>
+                <input type="number" required min={1} placeholder="5000" value={form.amount} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'তারিখ *' : 'Entry Date *'}</label>
+                <input type="date" required value={form.entryDate} onChange={(e) => setForm({ ...form, entryDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'এন্ট্রি সংরক্ষণ করুন' : 'Save Entry'}</button>
           </form>
         </div>
       )}

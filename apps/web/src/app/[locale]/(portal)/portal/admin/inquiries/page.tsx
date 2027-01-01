@@ -126,13 +126,19 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
       {converting && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={convert} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Convert to Enrolled Student</h2><button type="button" onClick={() => setConverting(null)}><X className="h-5 w-5" /></button></div>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'শিক্ষার্থী হিসেবে ভর্তি করুন' : 'Convert to Enrolled Student'}</h2><button type="button" onClick={() => setConverting(null)}><X className="h-5 w-5" /></button></div>
             <div className="rounded-xl surface-muted p-3 text-xs font-semibold">{converting.studentNameEn} → {converting.classLevel.nameEn} ({converting.versionCode})</div>
-            <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name} ({s.version.nameEn})</option>)}
-            </select>
-            <input type="number" min={1} value={rollNumber} onChange={(e) => setRollNumber(Number(e.target.value))} placeholder="Roll Number" className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Enroll & Generate Claim Code</button>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি ও সেকশন *' : 'Assign Class & Section *'}</label>
+              <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name} ({s.version.nameEn})</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'রোল নম্বর *' : 'Roll Number *'}</label>
+              <input type="number" min={1} value={rollNumber} onChange={(e) => setRollNumber(Number(e.target.value))} placeholder="1" className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'ভর্তি ও Claim Code তৈরি করুন' : 'Enroll & Generate Claim Code'}</button>
           </form>
         </div>
       )}

@@ -86,17 +86,32 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Add Holiday</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
-            <input required placeholder="Title (English)" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <input required placeholder="শিরোনাম (বাংলা)" value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <select value={form.holidayType} onChange={(e) => setForm({ ...form, holidayType: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              <option value="GOVT">GOVT</option><option value="RELIGIOUS">RELIGIOUS</option><option value="VACATION">VACATION</option><option value="EVENT">EVENT</option>
-            </select>
-            <div className="grid grid-cols-2 gap-2">
-              <input type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
-              <input type="date" required value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="rounded-xl border surface px-3 py-2 text-sm" />
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন ছুটি যোগ করুন' : 'Add Holiday'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিরোনাম (ইংরেজি) *' : 'Holiday Title (English) *'}</label>
+              <input required placeholder="e.g. Independence Day" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Save Holiday</button>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিরোনাম (বাংলা) *' : 'Holiday Title (বাংলা) *'}</label>
+              <input required placeholder="যেমন: স্বাধীনতা দিবস" value={form.titleBn} onChange={(e) => setForm({ ...form, titleBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ছুটির ধরন *' : 'Holiday Type *'}</label>
+              <select value={form.holidayType} onChange={(e) => setForm({ ...form, holidayType: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                <option value="GOVT">GOVT</option><option value="RELIGIOUS">RELIGIOUS</option><option value="VACATION">VACATION</option><option value="EVENT">EVENT</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শুরুর তারিখ *' : 'Start Date *'}</label>
+                <input type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শেষের তারিখ *' : 'End Date *'}</label>
+                <input type="date" required value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'ছুটি সংরক্ষণ করুন' : 'Save Holiday'}</button>
           </form>
         </div>
       )}

@@ -164,14 +164,20 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
       </div>
 
       {/* Marks Entry Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
-            {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name}</option>)}
-          </select>
-          <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
-            {subjects.map((s) => <option key={s.id} value={s.id}>{s.nameEn}</option>)}
-          </select>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি ও সেকশন' : 'Class & Section'}</label>
+            <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
+              {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিষয়' : 'Subject'}</label>
+            <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
+              {subjects.map((s) => <option key={s.id} value={s.id}>{s.nameEn}</option>)}
+            </select>
+          </div>
         </div>
         {canEnter && (
           <button type="button" onClick={saveMarks} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white">
@@ -218,14 +224,26 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={createExam} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">Create Exam</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
-            <input required placeholder="Exam Name (English)" value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <input required placeholder="পরীক্ষার নাম (বাংলা)" value={form.nameBn} onChange={(e) => setForm({ ...form, nameBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <select value={form.termCode} onChange={(e) => setForm({ ...form, termCode: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-              <option value="TERM_1">1st Term</option><option value="HALF_YEARLY">Half-Yearly</option><option value="FINAL">Final / Annual</option>
-            </select>
-            <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Create Exam</button>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন পরীক্ষা তৈরি করুন' : 'Create Exam'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পরীক্ষার নাম (ইংরেজি) *' : 'Exam Name (English) *'}</label>
+              <input required placeholder="e.g. Final Examination 2027" value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পরীক্ষার নাম (বাংলা) *' : 'Exam Name (বাংলা) *'}</label>
+              <input required placeholder="যেমন: বার্ষিক পরীক্ষা ২০২৭" value={form.nameBn} onChange={(e) => setForm({ ...form, nameBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'টার্ম *' : 'Exam Term *'}</label>
+              <select value={form.termCode} onChange={(e) => setForm({ ...form, termCode: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
+                <option value="TERM_1">1st Term</option><option value="HALF_YEARLY">Half-Yearly</option><option value="FINAL">Final / Annual</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শুরুর তারিখ' : 'Start Date'}</label>
+              <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'পরীক্ষা তৈরি করুন' : 'Create Exam'}</button>
           </form>
         </div>
       )}

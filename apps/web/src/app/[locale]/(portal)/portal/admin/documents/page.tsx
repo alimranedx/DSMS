@@ -55,16 +55,22 @@ export default function StudentDocumentsPage({ params }: { params: Promise<{ loc
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div className="flex flex-wrap gap-2">
-          <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
-            {students.map((s) => <option key={s.id} value={s.id}>{s.studentCode} — {s.nameEn}</option>)}
-          </select>
-          <select value={docType} onChange={(e) => setDocType(e.target.value as DocType)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
-            <option value="id_card">Student ID Card (PVC CR80)</option>
-            <option value="admit_card">Exam Admit Card</option>
-            <option value="tc">Transfer Certificate (TC)</option>
-          </select>
+      <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
+        <div className="flex flex-wrap gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিক্ষার্থী নির্বাচন করুন' : 'Select Student'}</label>
+            <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
+              {students.map((s) => <option key={s.id} value={s.id}>{s.studentCode} — {s.nameEn}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ডকুমেন্টের ধরন' : 'Document Type'}</label>
+            <select value={docType} onChange={(e) => setDocType(e.target.value as DocType)} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
+              <option value="id_card">Student ID Card (PVC CR80)</option>
+              <option value="admit_card">Exam Admit Card</option>
+              <option value="tc">Transfer Certificate (TC)</option>
+            </select>
+          </div>
         </div>
         <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white">
           <Printer className="h-4 w-4" /> Print / Save PDF
