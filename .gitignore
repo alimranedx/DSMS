@@ -26,6 +26,6 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Uploads & generated PDFs
-uploads/
+# Uploads & generated PDFs (anchor to root so source module apps/api/src/modules/uploads/ stays tracked!)
+/uploads/
 tmp/
