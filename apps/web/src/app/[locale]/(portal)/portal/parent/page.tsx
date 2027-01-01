@@ -14,18 +14,20 @@ import {
 } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
+import { Avatar } from '@/components/avatar';
 
 interface ChildOverview {
   studentId: string;
   studentCode: string;
   nameEn: string;
   nameBn: string;
+  photoUrl?: string | null;
   version: { code: string; nameEn: string; nameBn: string } | null;
   classLevel: { nameEn: string; nameBn: string } | null;
   section: { name: string } | null;
   rollNumber: number | null;
   portalControl: { isLoginEnabled: boolean; allowedModules: string[] } | null;
-  authorizedPickups: Array<{ id: string; fullName: string; relation: string; phone: string; qrToken: string }>;
+  authorizedPickups: Array<{ id: string; fullName: string; relation: string; phone: string; photoUrl?: string | null; qrToken: string }>;
   attendance: { counts: { PRESENT: number; ABSENT: number; LATE: number; LEAVE: number } };
   invoices: Array<{ id: string; invoiceNo: string; title: string; balance: number; amountPaid: number; status: string }>;
   reports: Array<{
@@ -109,15 +111,18 @@ export default function ParentDashboardPage({ params }: { params: Promise<{ loca
                 key={c.studentId}
                 type="button"
                 onClick={() => setSelectedId(c.studentId)}
-                className={`rounded-2xl border px-4 py-2.5 text-left transition ${
+                className={`flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-left transition ${
                   c.studentId === active?.studentId
                     ? 'border-brand-600 bg-brand-600 text-white shadow-sm'
                     : 'surface hover:border-brand-400'
                 }`}
               >
-                <div className="text-sm font-extrabold">{isBn ? c.nameBn : c.nameEn}</div>
-                <div className={`text-[11px] ${c.studentId === active?.studentId ? 'text-emerald-100' : 'text-muted'}`}>
-                  {c.classLevel ? (isBn ? c.classLevel.nameBn : c.classLevel.nameEn) : ''} · {c.version?.code}
+                <Avatar src={c.photoUrl} name={c.nameEn} size="sm" />
+                <div>
+                  <div className="text-sm font-extrabold">{isBn ? c.nameBn : c.nameEn}</div>
+                  <div className={`text-[11px] ${c.studentId === active?.studentId ? 'text-emerald-100' : 'text-muted'}`}>
+                    {c.classLevel ? (isBn ? c.classLevel.nameBn : c.classLevel.nameEn) : ''} · {c.version?.code}
+                  </div>
                 </div>
               </button>
             ))}
@@ -226,10 +231,13 @@ export default function ParentDashboardPage({ params }: { params: Promise<{ loca
                     <p className="text-xs text-muted">No pickup pass issued yet.</p>
                   ) : (
                     active.authorizedPickups.map((p) => (
-                      <div key={p.id} className="flex items-center justify-between rounded-xl border surface-muted p-3 text-xs">
-                        <div>
-                          <div className="font-bold">{p.fullName} ({p.relation})</div>
-                          <div className="text-muted">{p.phone}</div>
+                      <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl border surface-muted p-3 text-xs">
+                        <div className="flex items-center gap-2.5">
+                          <Avatar src={p.photoUrl} name={p.fullName} size="sm" />
+                          <div>
+                            <div className="font-bold">{p.fullName} ({p.relation})</div>
+                            <div className="text-muted">{p.phone}</div>
+                          </div>
                         </div>
                         <span className="rounded-lg bg-brand-900 px-2.5 py-1 font-mono text-[11px] font-bold text-gold-300">
                           {p.qrToken}

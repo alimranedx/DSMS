@@ -4,12 +4,13 @@ import { useState, use } from 'react';
 import { CheckCircle2, QrCode, ShieldCheck, XCircle } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
+import { Avatar } from '@/components/avatar';
 
 interface VerifyResult {
   valid: boolean;
   message?: string;
-  pickupPerson?: { fullName: string; relation: string; phone: string; qrToken: string };
-  student?: { studentCode: string; nameEn: string; nameBn: string; classNameEn: string; sectionName: string; versionCode: string };
+  pickupPerson?: { fullName: string; relation: string; phone: string; photoUrl?: string | null; qrToken: string };
+  student?: { studentCode: string; nameEn: string; nameBn: string; photoUrl?: string | null; classNameEn: string; sectionName: string; versionCode: string };
 }
 
 export default function GateVerifyPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -33,7 +34,7 @@ export default function GateVerifyPage({ params }: { params: Promise<{ locale: s
   };
 
   return (
-    <div className="mx-auto max-w-xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <div className="text-center">
         <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600/10 text-brand-700 dark:text-brand-300">
           <ShieldCheck className="h-6 w-6" />
@@ -73,15 +74,23 @@ export default function GateVerifyPage({ params }: { params: Promise<{ locale: s
               <div className="flex items-center gap-2 text-lg font-extrabold text-brand-700 dark:text-brand-300">
                 <CheckCircle2 className="h-6 w-6" /> AUTHORIZED PICKUP
               </div>
-              <div className="rounded-2xl border surface p-4 text-sm">
-                <div className="text-xs font-bold uppercase text-muted">Student</div>
-                <div className="font-extrabold">{isBn ? result.student?.nameBn : result.student?.nameEn}</div>
-                <div className="text-xs text-muted">{result.student?.studentCode} · {result.student?.classNameEn} ({result.student?.sectionName})</div>
-              </div>
-              <div className="rounded-2xl border surface p-4 text-sm">
-                <div className="text-xs font-bold uppercase text-muted">Authorized Person</div>
-                <div className="font-extrabold">{result.pickupPerson?.fullName} ({result.pickupPerson?.relation})</div>
-                <div className="text-xs text-muted">{result.pickupPerson?.phone}</div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex items-center gap-3 rounded-2xl border surface p-4 text-sm">
+                  <Avatar src={result.student?.photoUrl} name={result.student?.nameEn || 'S'} size="lg" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold uppercase text-muted">{isBn ? 'শিক্ষার্থী' : 'Student'}</div>
+                    <div className="truncate font-extrabold">{isBn ? result.student?.nameBn : result.student?.nameEn}</div>
+                    <div className="text-xs text-muted">{result.student?.studentCode} · {result.student?.classNameEn} ({result.student?.sectionName})</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl border surface p-4 text-sm">
+                  <Avatar src={result.pickupPerson?.photoUrl} name={result.pickupPerson?.fullName || 'P'} size="lg" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold uppercase text-muted">{isBn ? 'অনুমোদিত ব্যক্তি' : 'Authorized Person'}</div>
+                    <div className="truncate font-extrabold">{result.pickupPerson?.fullName} ({result.pickupPerson?.relation})</div>
+                    <div className="text-xs text-muted">{result.pickupPerson?.phone}</div>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (

@@ -3,7 +3,8 @@
 import { useEffect, useState, use } from 'react';
 import { GraduationCap, Printer } from 'lucide-react';
 import type { Locale } from '@ais/shared';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, resolveMediaUrl } from '@/lib/api';
+import { Avatar } from '@/components/avatar';
 
 type DocType = 'id_card' | 'admit_card' | 'tc';
 
@@ -16,6 +17,7 @@ interface DocBundle {
     nameBn: string;
     bloodGroup: string | null;
     dateOfBirth: string;
+    photoUrl?: string | null;
     enrollments: Array<{
       rollNumber: number | null;
       classLevel: { nameEn: string; nameBn: string };
@@ -25,6 +27,10 @@ interface DocBundle {
       academicYear: { name: string };
     }>;
     guardians: Array<{ guardian: { fullName: string; phone: string } }>;
+  };
+  signatures?: {
+    principal: { name: string; designation: string; signatureUrl: string | null } | null;
+    classTeacher: { name: string; signatureUrl: string | null } | null;
   };
 }
 
@@ -85,8 +91,8 @@ export default function StudentDocumentsPage({ params }: { params: Promise<{ loc
             <div className="text-[10px] text-emerald-100">{enr?.version.nameEn} · {enr?.academicYear.name}</div>
           </div>
           <div className="p-5 text-center space-y-2">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-4 border-brand-600 bg-brand-50 text-2xl font-black text-brand-800">
-              {bundle.student.nameEn.slice(0, 1)}
+            <div className="mx-auto flex justify-center">
+              <Avatar src={bundle.student.photoUrl} name={bundle.student.nameEn} size="xl" className="border-4 border-brand-600" />
             </div>
             <div className="text-lg font-extrabold">{isBn ? bundle.student.nameBn : bundle.student.nameEn}</div>
             <div className="font-mono text-xs font-bold text-brand-700">{bundle.student.studentCode}</div>
@@ -107,17 +113,34 @@ export default function StudentDocumentsPage({ params }: { params: Promise<{ loc
             <div className="text-xl font-extrabold text-brand-900">{isBn ? bundle.campus.nameBn : bundle.campus.nameEn}</div>
             <div className="mt-1 text-sm font-bold uppercase tracking-widest">Examination Admit Card · {enr?.academicYear.name}</div>
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
-            <div>Name: <strong>{isBn ? bundle.student.nameBn : bundle.student.nameEn}</strong></div>
-            <div>Student ID: <strong className="font-mono">{bundle.student.studentCode}</strong></div>
-            <div>Class: <strong>{enr?.classLevel.nameEn} ({enr?.section.name})</strong></div>
-            <div>Version: <strong>{enr?.version.nameEn}</strong></div>
-            <div>Roll No: <strong>{enr?.rollNumber ?? '—'}</strong></div>
-            <div>Shift: <strong>{enr?.shift.nameEn}</strong></div>
+          <div className="mt-6 flex items-start justify-between gap-4">
+            <div className="grid flex-1 grid-cols-2 gap-3 text-sm">
+              <div>Name: <strong>{isBn ? bundle.student.nameBn : bundle.student.nameEn}</strong></div>
+              <div>Student ID: <strong className="font-mono">{bundle.student.studentCode}</strong></div>
+              <div>Class: <strong>{enr?.classLevel.nameEn} ({enr?.section.name})</strong></div>
+              <div>Version: <strong>{enr?.version.nameEn}</strong></div>
+              <div>Roll No: <strong>{enr?.rollNumber ?? '—'}</strong></div>
+              <div>Shift: <strong>{enr?.shift.nameEn}</strong></div>
+            </div>
+            <Avatar src={bundle.student.photoUrl} name={bundle.student.nameEn} size="xl" className="rounded-xl border-2 border-brand-700" />
           </div>
-          <div className="mt-12 flex justify-between text-xs font-bold">
-            <span className="border-t border-slate-400 px-4 pt-1">Class Teacher</span>
-            <span className="border-t border-slate-400 px-4 pt-1">Principal / Exam Controller</span>
+          <div className="mt-10 flex items-end justify-between text-xs font-bold">
+            <div className="text-center">
+              {bundle.signatures?.classTeacher?.signatureUrl && (
+                <img src={resolveMediaUrl(bundle.signatures.classTeacher.signatureUrl) || ''} alt="Class Teacher" className="mx-auto mb-1 h-10 object-contain" />
+              )}
+              <span className="inline-block border-t border-slate-400 px-4 pt-1">
+                {bundle.signatures?.classTeacher?.name || 'Class Teacher'}
+              </span>
+            </div>
+            <div className="text-center">
+              {bundle.signatures?.principal?.signatureUrl && (
+                <img src={resolveMediaUrl(bundle.signatures.principal.signatureUrl) || ''} alt="Principal" className="mx-auto mb-1 h-10 object-contain" />
+              )}
+              <span className="inline-block border-t border-slate-400 px-4 pt-1">
+                {bundle.signatures?.principal?.name || 'Principal / Exam Controller'}
+              </span>
+            </div>
           </div>
         </div>
       )}
@@ -135,9 +158,16 @@ export default function StudentDocumentsPage({ params }: { params: Promise<{ loc
             was a bona fide student of <strong>{enr?.classLevel.nameEn}</strong> ({enr?.version.nameEn}, Section: {enr?.section.name})
             during Academic Year <strong>{enr?.academicYear.name}</strong>. We wish them every success in their future studies.
           </p>
-          <div className="mt-16 flex justify-between text-xs font-bold">
+          <div className="mt-12 flex items-end justify-between text-xs font-bold">
             <span className="border-t border-slate-400 px-4 pt-1">Office Clerk</span>
-            <span className="border-t border-slate-400 px-4 pt-1">Principal Signature & Seal</span>
+            <div className="text-center">
+              {bundle.signatures?.principal?.signatureUrl && (
+                <img src={resolveMediaUrl(bundle.signatures.principal.signatureUrl) || ''} alt="Principal" className="mx-auto mb-1 h-12 object-contain" />
+              )}
+              <span className="inline-block border-t border-slate-400 px-4 pt-1">
+                {bundle.signatures?.principal?.name ? `${bundle.signatures.principal.name} · Principal` : 'Principal Signature & Seal'}
+              </span>
+            </div>
           </div>
         </div>
       )}

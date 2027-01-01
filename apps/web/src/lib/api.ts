@@ -127,3 +127,49 @@ export async function apiFetch<T>(
   inflightRequests.set(path, promise);
   return promise;
 }
+
+/**
+ * Resolves a stored media URL (e.g. `/uploads/avatars/uuid.webp`) to the authenticated API URL.
+ */
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url;
+  }
+  // Only allow safe raster data URIs (never SVG or HTML)
+  if (/^data:image\/(png|jpeg|webp);base64,/i.test(url)) {
+    return url;
+  }
+  if (url.startsWith('data:') || url.startsWith('javascript:')) {
+    return null;
+  }
+  return `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+/**
+ * Multipart file upload helper preserving FormData boundary and cookies.
+ */
+export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    body: formData,
+  });
+
+  if (!res.ok) {
+    let body: { message?: string | string[] } = {};
+    try {
+      body = await res.json();
+    } catch {
+      // ignore non-json
+    }
+    const msg = Array.isArray(body.message)
+      ? body.message.join(', ')
+      : body.message || `Upload failed (${res.status})`;
+    throw new ApiError(res.status, msg);
+  }
+
+  const data = (await res.json()) as T;
+  if (typeof window !== 'undefined') invalidateApiCache();
+  return data;
+}

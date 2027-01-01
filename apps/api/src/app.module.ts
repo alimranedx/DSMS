@@ -11,6 +11,8 @@ import { PublicModule } from './modules/public/public.module';
 import { AdmissionsCmsModule } from './modules/admissions-cms/admissions-cms.module';
 import { SchoolErpModule } from './modules/school-erp/school-erp.module';
 import { Batch2Module } from './modules/batch2/batch2.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
+import { ProfileModule } from './modules/profile/profile.module';
 import { CacheModule } from './common/cache/cache.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
@@ -27,6 +29,8 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     AdmissionsCmsModule,
     SchoolErpModule,
     Batch2Module,
+    UploadsModule,
+    ProfileModule,
     PublicModule,
     HealthModule,
   ],

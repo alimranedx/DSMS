@@ -910,9 +910,41 @@ export class Batch2Service {
       }),
     ]);
     if (!student) throw new NotFoundException('Student not found');
+    const enr = student.enrollments[0];
+    const [principalUser, classTeacherAssign] = await Promise.all([
+      this.prisma.user.findFirst({
+        where: {
+          isActive: true,
+          deletedAt: null,
+          userRoles: { some: { role: { code: 'PRINCIPAL' } } },
+        },
+        select: { fullName: true, staffProfile: { select: { signatureUrl: true, designation: true } } },
+      }),
+      enr
+        ? this.prisma.teacherAssignment.findFirst({
+            where: { sectionId: enr.sectionId, isClassTeacher: true },
+            select: { teacher: { select: { fullName: true, staffProfile: { select: { signatureUrl: true } } } } },
+          })
+        : Promise.resolve(null),
+    ]);
     return {
       campus,
       student,
+      signatures: {
+        principal: principalUser
+          ? {
+              name: principalUser.fullName,
+              designation: principalUser.staffProfile?.designation ?? 'Principal',
+              signatureUrl: principalUser.staffProfile?.signatureUrl ?? null,
+            }
+          : null,
+        classTeacher: classTeacherAssign
+          ? {
+              name: classTeacherAssign.teacher.fullName,
+              signatureUrl: classTeacherAssign.teacher.staffProfile?.signatureUrl ?? null,
+            }
+          : null,
+      },
       marks: reports.map((m) => ({
         examNameEn: m.exam.nameEn,
         examNameBn: m.exam.nameBn,

@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Copy, KeyRound, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
+import { Camera, Copy, KeyRound, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, apiUpload } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
+import { Avatar } from '@/components/avatar';
 
 interface StudentRow {
   id: string;
@@ -16,6 +17,7 @@ interface StudentRow {
   brn: string | null;
   bloodGroup?: string | null;
   religion?: string | null;
+  photoUrl?: string | null;
   presentAddress?: string | null;
   enrollments: Array<{
     rollNumber: number | null;
@@ -60,6 +62,7 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
     presentAddress: '',
   });
   const [editError, setEditError] = useState('');
+  const [photoUploading, setPhotoUploading] = useState(false);
   const [claimBanner, setClaimBanner] = useState<{ studentCode: string; claimCode: string } | null>(null);
   const [error, setError] = useState('');
   const [form, setForm] = useState({
@@ -260,8 +263,13 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
                 <tr key={st.id}>
                   <td className="px-4 py-3 font-mono text-xs font-bold">{st.studentCode}</td>
                   <td className="px-4 py-3">
-                    <div className="font-bold">{isBn ? st.nameBn : st.nameEn}</div>
-                    <div className="text-[11px] text-muted">{isBn ? st.nameEn : st.nameBn}</div>
+                    <div className="flex items-center gap-2.5">
+                      <Avatar src={st.photoUrl} name={st.nameEn} size="sm" />
+                      <div>
+                        <div className="font-bold">{isBn ? st.nameBn : st.nameEn}</div>
+                        <div className="text-[11px] text-muted">{isBn ? st.nameEn : st.nameBn}</div>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     {enr ? `${isBn ? enr.classLevel.nameBn : enr.classLevel.nameEn} (${enr.section.name}) · ${enr.version.code}` : '—'}
@@ -365,6 +373,40 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
               <button type="button" onClick={() => setEditTarget(null)}><X className="h-5 w-5" /></button>
             </div>
             {editError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{editError}</div>}
+            <div className="flex items-center gap-4 rounded-2xl border surface-muted p-3">
+              <Avatar src={editTarget.photoUrl} name={editTarget.nameEn} size="lg" />
+              <div className="space-y-1">
+                <div className="text-xs font-bold">{isBn ? 'পাসপোর্ট সাইজ ছবি (ID Card)' : 'Student Passport Photo (ID Card)'}</div>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700">
+                  <Camera className="h-3.5 w-3.5" />
+                  {photoUploading ? (isBn ? 'আপলোড হচ্ছে...' : 'Uploading...') : (isBn ? 'ছবি আপলোড করুন' : 'Upload Photo')}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    disabled={photoUploading}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setPhotoUploading(true);
+                      setEditError('');
+                      try {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        const res = await apiUpload<{ photoUrl: string }>(`/profile/students/${editTarget.id}/photo`, fd);
+                        setEditTarget({ ...editTarget, photoUrl: res.photoUrl });
+                        load(search);
+                      } catch (err) {
+                        setEditError(err instanceof Error ? err.message : 'Photo upload failed');
+                      } finally {
+                        setPhotoUploading(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'নাম (ইংরেজি) *' : 'Student Name (English) *'}</label>

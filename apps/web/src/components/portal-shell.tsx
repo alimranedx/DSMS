@@ -34,6 +34,7 @@ import { useAuth } from './auth-provider';
 import { ThemeToggle } from './theme-toggle';
 import { LangToggle } from './lang-toggle';
 import { NotificationBell } from './notification-bell';
+import { Avatar } from './avatar';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Award,
@@ -256,12 +257,23 @@ export function PortalShell({
       </nav>
 
       <div className="shrink-0 border-t p-3 dark:border-slate-800">
-        <div className="mb-2 rounded-xl surface-muted p-2.5">
-          <div className="truncate text-xs font-bold">{me.user.fullName}</div>
-          <div className="truncate text-[11px] text-muted">
-            {me.user.email || me.user.phone || me.user.accountType}
+        <Link
+          href={`/${locale}/portal/profile`}
+          onClick={() => {
+            setSidebarOpen(false);
+            const target = `/${locale}/portal/profile`;
+            if (pathname !== target) setPendingHref(target);
+          }}
+          className="mb-2 flex items-center gap-2.5 rounded-xl surface-muted p-2.5 transition hover:ring-2 hover:ring-brand-500/40"
+        >
+          <Avatar src={me.user.photoUrl} name={me.user.fullName} size="sm" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-bold">{me.user.fullName}</div>
+            <div className="truncate text-[11px] text-muted">
+              {me.user.email || me.user.phone || me.user.accountType}
+            </div>
           </div>
-        </div>
+        </Link>
         <button
           type="button"
           onClick={async () => {

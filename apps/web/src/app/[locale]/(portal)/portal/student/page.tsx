@@ -4,12 +4,14 @@ import { useEffect, useState, use } from 'react';
 import { Award, Bell, BookOpen, Sparkles, Star } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
+import { Avatar } from '@/components/avatar';
 
 interface StudentOverview {
   student: {
     studentCode: string;
     nameEn: string;
     nameBn: string;
+    photoUrl?: string | null;
     classLevel: { nameEn: string; nameBn: string } | null;
     section: { name: string } | null;
   };
@@ -38,17 +40,20 @@ export default function StudentKidsDashboard({ params }: { params: Promise<{ loc
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-gradient-to-r from-brand-600 via-emerald-500 to-teal-500 p-6 text-white shadow-soft sm:p-8">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/90">
-          <Sparkles className="h-4 w-4 text-gold-400" />
-          {isBn ? 'নিরাপদ স্টুডেন্ট পোর্টাল (প্যারেন্ট কন্ট্রোলড)' : 'Safe Kids Portal (Parent Controlled)'}
+      <div className="flex flex-col items-start gap-4 rounded-3xl bg-gradient-to-r from-brand-600 via-emerald-500 to-teal-500 p-6 text-white shadow-soft sm:flex-row sm:items-center sm:p-8">
+        <Avatar src={data.student.photoUrl} name={data.student.nameEn} size="xl" className="ring-4 ring-white/40" />
+        <div>
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/90">
+            <Sparkles className="h-4 w-4 text-gold-400" />
+            {isBn ? 'নিরাপদ স্টুডেন্ট পোর্টাল (প্যারেন্ট কন্ট্রোলড)' : 'Safe Kids Portal (Parent Controlled)'}
+          </div>
+          <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">
+            {isBn ? `হ্যালো, ${data.student.nameBn}!` : `Hi, ${data.student.nameEn}!`}
+          </h1>
+          <p className="mt-1 text-sm text-white/90">
+            {data.student.classLevel ? (isBn ? data.student.classLevel.nameBn : data.student.classLevel.nameEn) : ''} · {data.student.section?.name}
+          </p>
         </div>
-        <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">
-          {isBn ? `হ্যালো, ${data.student.nameBn}!` : `Hi, ${data.student.nameEn}!`}
-        </h1>
-        <p className="mt-1 text-sm text-white/90">
-          {data.student.classLevel ? (isBn ? data.student.classLevel.nameBn : data.student.classLevel.nameEn) : ''} · {data.student.section?.name}
-        </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

@@ -1,17 +1,26 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Plus, UserCog, X } from 'lucide-react';
+import { Camera, Pencil, PenTool, Plus, UserCog, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, apiUpload, resolveMediaUrl } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
+import { Avatar } from '@/components/avatar';
 
 interface StaffRow {
   id: string;
   fullName: string;
   email: string | null;
   phone: string | null;
+  photoUrl?: string | null;
   isActive: boolean;
+  staffProfile?: {
+    employeeCode: string | null;
+    designation: string | null;
+    department: string | null;
+    joiningDate: string | null;
+    signatureUrl: string | null;
+  } | null;
   userRoles: Array<{ role: { code: string; nameEn: string; nameBn: string } }>;
 }
 
@@ -34,6 +43,87 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ fullName: '', email: '', phone: '', password: '', roleCode: 'CLASS_TEACHER' });
+  const [editStaff, setEditStaff] = useState<StaffRow | null>(null);
+  const [editError, setEditError] = useState('');
+  const [uploading, setUploading] = useState<'photo' | 'sig' | null>(null);
+  const [staffForm, setStaffForm] = useState({
+    employeeCode: '',
+    designation: '',
+    department: '',
+    joiningDate: '',
+    qualification: '',
+    nid: '',
+    bloodGroup: '',
+    emergencyContact: '',
+    presentAddress: '',
+    permanentAddress: '',
+    signatureUrl: '' as string | null,
+  });
+
+  const openEditStaff = async (st: StaffRow) => {
+    setEditError('');
+    setEditStaff(st);
+    try {
+      const full = await apiFetch<{
+        staffProfile: {
+          employeeCode: string | null;
+          designation: string | null;
+          department: string | null;
+          joiningDate: string | null;
+          qualification: string | null;
+          nid: string | null;
+          bloodGroup: string | null;
+          emergencyContact: string | null;
+          presentAddress: string | null;
+          permanentAddress: string | null;
+          signatureUrl: string | null;
+        } | null;
+      }>(`/profile/staff/${st.id}`);
+      const sp = full.staffProfile;
+      setStaffForm({
+        employeeCode: sp?.employeeCode || '',
+        designation: sp?.designation || '',
+        department: sp?.department || '',
+        joiningDate: sp?.joiningDate || '',
+        qualification: sp?.qualification || '',
+        nid: sp?.nid || '',
+        bloodGroup: sp?.bloodGroup || '',
+        emergencyContact: sp?.emergencyContact || '',
+        presentAddress: sp?.presentAddress || '',
+        permanentAddress: sp?.permanentAddress || '',
+        signatureUrl: sp?.signatureUrl || null,
+      });
+    } catch (e) {
+      setEditError(e instanceof Error ? e.message : 'Failed to load profile');
+    }
+  };
+
+  const submitStaffProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editStaff) return;
+    setEditError('');
+    try {
+      await apiFetch(`/profile/staff/${editStaff.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          employeeCode: staffForm.employeeCode || null,
+          designation: staffForm.designation || null,
+          department: staffForm.department || null,
+          joiningDate: staffForm.joiningDate || null,
+          qualification: staffForm.qualification || null,
+          nid: staffForm.nid || null,
+          bloodGroup: staffForm.bloodGroup || null,
+          emergencyContact: staffForm.emergencyContact || null,
+          presentAddress: staffForm.presentAddress || null,
+          permanentAddress: staffForm.permanentAddress || null,
+        }),
+      });
+      setEditStaff(null);
+      load();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Failed to update staff profile');
+    }
+  };
 
   const load = () => {
     apiFetch<StaffRow[]>('/erp/staff').then(setStaff).catch(() => {});
@@ -113,9 +203,32 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {staff.map((st) => (
           <div key={st.id} className="rounded-2xl border surface p-5 shadow-card">
-            <div className="text-base font-extrabold">{st.fullName}</div>
-            <div className="mt-1 text-xs text-muted">
-              {st.email || '—'} · {st.phone || '—'}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <Avatar src={st.photoUrl} name={st.fullName} size="md" />
+                <div className="min-w-0">
+                  <div className="truncate text-base font-extrabold">{st.fullName}</div>
+                  {st.staffProfile?.designation && (
+                    <div className="truncate text-xs font-semibold text-brand-700 dark:text-brand-300">
+                      {st.staffProfile.designation}
+                    </div>
+                  )}
+                  <div className="truncate text-[11px] text-muted">
+                    {st.staffProfile?.employeeCode ? `${st.staffProfile.employeeCode} · ` : ''}
+                    {st.email || st.phone || '—'}
+                  </div>
+                </div>
+              </div>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => openEditStaff(st)}
+                  title={isBn ? 'প্রোফাইল ও ছবি' : 'Edit Profile & Photo'}
+                  className="shrink-0 rounded-lg border surface p-1.5 hover:border-brand-500"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {st.userRoles.map((ur) => (
@@ -226,6 +339,117 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
               className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700"
             >
               {isBn ? 'স্টাফ অ্যাকাউন্ট তৈরি করুন' : 'Create Staff Account'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {editStaff && (
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <form onSubmit={submitStaffProfile} className="max-h-[92vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold">{isBn ? 'স্টাফ প্রোফাইল ও স্বাক্ষর' : 'Staff Profile & Signature'} — {editStaff.fullName}</h2>
+              <button type="button" onClick={() => setEditStaff(null)}><X className="h-5 w-5" /></button>
+            </div>
+            {editError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">{editError}</div>}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex items-center gap-3 rounded-2xl border surface-muted p-3">
+                <Avatar src={editStaff.photoUrl} name={editStaff.fullName} size="lg" />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700">
+                  <Camera className="h-3.5 w-3.5" />
+                  {uploading === 'photo' ? '...' : (isBn ? 'ছবি' : 'Upload Photo')}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setUploading('photo');
+                      try {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        const r = await apiUpload<{ photoUrl: string }>(`/profile/staff/${editStaff.id}/photo`, fd);
+                        setEditStaff({ ...editStaff, photoUrl: r.photoUrl });
+                        load();
+                      } catch (err) {
+                        setEditError(err instanceof Error ? err.message : 'Photo upload failed');
+                      } finally {
+                        setUploading(null);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+              <div className="flex flex-col justify-center gap-2 rounded-2xl border surface-muted p-3">
+                {staffForm.signatureUrl ? (
+                  <img src={resolveMediaUrl(staffForm.signatureUrl) || ''} alt="Signature" className="h-10 object-contain object-left" />
+                ) : (
+                  <span className="text-[11px] text-muted">{isBn ? 'কোনো স্বাক্ষর নেই' : 'No signature yet'}</span>
+                )}
+                <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-xl border surface px-3 py-1 text-xs font-bold hover:border-brand-500">
+                  <PenTool className="h-3 w-3" />
+                  {uploading === 'sig' ? '...' : (isBn ? 'স্বাক্ষর আপলোড' : 'Upload Signature')}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setUploading('sig');
+                      try {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        const r = await apiUpload<{ signatureUrl: string }>(`/profile/staff/${editStaff.id}/signature`, fd);
+                        setStaffForm({ ...staffForm, signatureUrl: r.signatureUrl });
+                        load();
+                      } catch (err) {
+                        setEditError(err instanceof Error ? err.message : 'Signature upload failed');
+                      } finally {
+                        setUploading(null);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold">Employee ID</label>
+                <input placeholder="AIS-EMP-001" value={staffForm.employeeCode} onChange={(e) => setStaffForm({ ...staffForm, employeeCode: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold">{isBn ? 'পদবি' : 'Designation'}</label>
+                <input placeholder="e.g. Assistant Teacher" value={staffForm.designation} onChange={(e) => setStaffForm({ ...staffForm, designation: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold">{isBn ? 'বিভাগ' : 'Department'}</label>
+                <input placeholder="e.g. Academics / Accounts" value={staffForm.department} onChange={(e) => setStaffForm({ ...staffForm, department: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold">{isBn ? 'যোগদানের তারিখ' : 'Joining Date'}</label>
+                <input type="date" value={staffForm.joiningDate} onChange={(e) => setStaffForm({ ...staffForm, joiningDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold">{isBn ? 'রক্তের গ্রুপ' : 'Blood Group'}</label>
+                <input placeholder="e.g. B+" value={staffForm.bloodGroup} onChange={(e) => setStaffForm({ ...staffForm, bloodGroup: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold">{isBn ? 'NID নম্বর' : 'NID'}</label>
+                <input value={staffForm.nid} onChange={(e) => setStaffForm({ ...staffForm, nid: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-bold">{isBn ? 'শিক্ষাগত যোগ্যতা' : 'Qualification'}</label>
+                <input value={staffForm.qualification} onChange={(e) => setStaffForm({ ...staffForm, qualification: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
+              {isBn ? 'প্রোফাইল সংরক্ষণ করুন' : 'Save Staff Profile'}
             </button>
           </form>
         </div>
