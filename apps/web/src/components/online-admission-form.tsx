@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, Send } from 'lucide-react';
 import type { Locale } from '@ais/shared';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 
 type ClassOption = { id: string; nameEn: string; nameBn: string };
 
@@ -32,6 +32,7 @@ export function OnlineAdmissionForm({
   const [submitting, setSubmitting] = useState(false);
   const [doneMsg, setDoneMsg] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Fallback client fetch if SSR returned empty classes during cold start
   useEffect(() => {
@@ -52,6 +53,7 @@ export function OnlineAdmissionForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
     setDoneMsg('');
     if (!form.classLevelId) {
       setError(isBn ? 'অনুগ্রহ করে শ্রেণি নির্বাচন করুন।' : 'Please select a class level.');
@@ -79,6 +81,13 @@ export function OnlineAdmissionForm({
         note: '',
       }));
     } catch (err) {
+      if (err instanceof ApiError && err.issues?.length) {
+        const mapped: Record<string, string> = {};
+        for (const issue of err.issues) {
+          mapped[issue.path] = issue.message;
+        }
+        setFieldErrors(mapped);
+      }
       setError(err instanceof Error ? err.message : 'Submission failed');
     } finally {
       setSubmitting(false);
@@ -234,11 +243,17 @@ export function OnlineAdmissionForm({
               <input
                 id="adm-phone"
                 required
-                placeholder="01XXXXXXXXX"
+                placeholder={isBn ? '017XXXXXXXX (০১৩–০১৯)' : '017XXXXXXXX (starts with 013–019)'}
                 value={form.guardianPhone}
-                onChange={(e) => setForm({ ...form, guardianPhone: e.target.value })}
-                className={inputCls}
+                onChange={(e) => {
+                  setForm({ ...form, guardianPhone: e.target.value });
+                  if (fieldErrors.guardianPhone) setFieldErrors((p) => ({ ...p, guardianPhone: '' }));
+                }}
+                className={`${inputCls} ${fieldErrors.guardianPhone ? 'border-rose-500 focus:border-rose-500' : ''}`}
               />
+              {fieldErrors.guardianPhone && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-600">{fieldErrors.guardianPhone}</p>
+              )}
             </div>
 
             <div>

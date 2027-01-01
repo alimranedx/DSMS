@@ -5,7 +5,10 @@ import { GUARDIAN_RELATIONS, STUDENT_PORTAL_MODULES } from './constants';
 export const bdPhoneSchema = z
   .string()
   .trim()
-  .regex(/^01[3-9]\d{8}$/, 'Must be a valid 11-digit Bangladesh mobile number (01XXXXXXXXX)');
+  .regex(
+    /^01[3-9]\d{8}$/,
+    'Must be a valid 11-digit Bangladesh mobile number (starts with 013–019, e.g. 01712345678)',
+  );
 
 /** Bangladesh 17-digit Birth Registration Number (BRN) */
 export const brnSchema = z
