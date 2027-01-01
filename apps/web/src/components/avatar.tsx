@@ -3,12 +3,16 @@
 import { useEffect, useState } from 'react';
 import { resolveMediaUrl } from '@/lib/api';
 
+const HONORIFIC_RE = /^(dr|mr|mrs|ms|miss|md|prof|engr|adv|haji|alhaj|syed|sk|sheikh)\.?$/i;
+
 function getInitials(name: string): string {
   const cleaned = (name || '?').replace(/\([^)]*\)/g, '').trim();
-  const parts = cleaned
+  const rawParts = cleaned
     .split(/\s+/)
     .map((p) => p.replace(/[^a-zA-Z\u0980-\u09FF0-9]/g, ''))
     .filter(Boolean);
+  const meaningful = rawParts.filter((p) => !HONORIFIC_RE.test(p));
+  const parts = meaningful.length > 0 ? meaningful : rawParts;
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();

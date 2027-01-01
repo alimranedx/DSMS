@@ -168,12 +168,18 @@ export default async function PublicHomePage({
           className="absolute inset-0 h-full w-full object-cover object-center scale-[1.01]"
         />
         {/* Luxury deep-emerald directional scrim for crystal-clear contrast */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#022119]/92 via-[#033126]/75 to-[#022119]/35" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#022119]/75 via-transparent to-transparent" />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(2,33,25,0.94) 0%, rgba(3,49,38,0.82) 48%, rgba(2,33,25,0.38) 100%)',
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#022119]/80 via-transparent to-transparent" />
 
         <div className="relative mx-auto w-full max-w-7xl px-4 pb-28 pt-16 sm:px-6 sm:pb-32 sm:pt-24 lg:px-8">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-white/10 px-4 py-1.5 text-xs font-bold tracking-wide text-gold-300 backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 rounded-full border border-gold-300/60 bg-black/35 px-4 py-1.5 text-xs font-bold tracking-wide text-gold-300 backdrop-blur-md">
               <span className="h-2 w-2 rounded-full bg-gold-400 animate-pulse" />
               {t.hero.badge}
             </div>
@@ -462,12 +468,12 @@ export default async function PublicHomePage({
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded-2xl bg-brand-900/70 p-3">
-                    <div className="font-bold text-white">Ayaan Rahman</div>
-                    <div className="text-emerald-200/75">Play · English Version</div>
+                    <div className="font-bold text-white">{isBn ? 'আয়ান রহমান' : 'Ayaan Rahman'}</div>
+                    <div className="text-emerald-200/85">{isBn ? 'প্লে · ইংরেজি ভার্সন' : 'Play · English Version'}</div>
                   </div>
                   <div className="rounded-2xl bg-brand-900/70 p-3">
-                    <div className="font-bold text-white">Tasnim Rahman</div>
-                    <div className="text-emerald-200/75">Class 3 · Bangla Version</div>
+                    <div className="font-bold text-white">{isBn ? 'তাসনিম রহমান' : 'Tasnim Rahman'}</div>
+                    <div className="text-emerald-200/85">{isBn ? '৩য় শ্রেণি · বাংলা ভার্সন' : 'Class 3 · Bangla Version'}</div>
                   </div>
                 </div>
               </div>
@@ -703,7 +709,7 @@ export default async function PublicHomePage({
             </Link>
             <Link
               href={`/${locale}/register`}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-8 py-3.5 text-sm font-bold text-white backdrop-blur hover:bg-white/20 transition"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-white/60 bg-white px-8 py-3.5 text-sm font-extrabold text-brand-950 shadow-lg hover:bg-emerald-50 transition"
             >
               {t.nav.parentRegister}
             </Link>

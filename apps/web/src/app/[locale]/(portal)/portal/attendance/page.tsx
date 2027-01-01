@@ -139,10 +139,11 @@ export default function AttendancePage({ params }: { params: Promise<{ locale: s
           <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'হাজিরার তারিখ' : 'Attendance Date'}</label>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-xl border surface px-3.5 py-2 text-sm font-semibold" />
         </div>
-        <div className="flex gap-2 pb-1 text-xs font-bold">
-          <span className="rounded-full bg-brand-100 px-3 py-1 text-brand-800 dark:bg-brand-950 dark:text-brand-300">P: {counts.PRESENT}</span>
-          <span className="rounded-full bg-rose-100 px-3 py-1 text-rose-800 dark:bg-rose-950 dark:text-rose-300">A: {counts.ABSENT}</span>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800 dark:bg-amber-950 dark:text-amber-300">L: {counts.LATE}</span>
+        <div className="flex flex-wrap gap-2 pb-1 text-xs font-bold">
+          <span className="rounded-full bg-brand-100 px-3 py-1 text-brand-800 dark:bg-brand-950 dark:text-brand-300">{isBn ? `উপস্থিত: ${counts.PRESENT}` : `Present: ${counts.PRESENT}`}</span>
+          <span className="rounded-full bg-rose-100 px-3 py-1 text-rose-800 dark:bg-rose-950 dark:text-rose-300">{isBn ? `অনুপস্থিত: ${counts.ABSENT}` : `Absent: ${counts.ABSENT}`}</span>
+          <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800 dark:bg-amber-950 dark:text-amber-300">{isBn ? `দেরি: ${counts.LATE}` : `Late: ${counts.LATE}`}</span>
+          <span className="rounded-full bg-sky-100 px-3 py-1 text-sky-800 dark:bg-sky-950 dark:text-sky-300">{isBn ? `ছুটি: ${counts.LEAVE}` : `Leave: ${counts.LEAVE}`}</span>
         </div>
       </div>
 

@@ -117,7 +117,7 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
 
       {pageError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{pageError}</div>}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 md:grid-cols-2">
         {notices.map((n) => (
           <div key={n.id} className="rounded-2xl border surface p-5 shadow-card">
             <div className="flex items-start justify-between gap-2">
@@ -133,7 +133,7 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
               )}
             </div>
             <h3 className="mt-3 text-base font-extrabold">{isBn ? n.titleBn : n.titleEn}</h3>
-            <p className="mt-1 text-sm text-muted">{isBn ? n.bodyBn : n.bodyEn}</p>
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">{isBn ? n.bodyBn : n.bodyEn}</p>
           </div>
         ))}
       </div>

@@ -264,12 +264,12 @@ export function PortalShell({
             const target = `/${locale}/portal/profile`;
             if (pathname !== target) setPendingHref(target);
           }}
-          className="mb-2 flex items-center gap-2.5 rounded-xl surface-muted p-2.5 transition hover:ring-2 hover:ring-brand-500/40"
+          className="mb-2 flex items-center gap-2.5 rounded-xl border surface-muted p-2.5 text-slate-900 transition hover:border-brand-400 hover:ring-2 hover:ring-brand-500/20 dark:text-slate-100"
         >
           <Avatar src={me.user.photoUrl} name={me.user.fullName} size="sm" />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-xs font-bold">{me.user.fullName}</div>
-            <div className="truncate text-[11px] text-muted">
+            <div className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">{me.user.fullName}</div>
+            <div className="truncate text-[11px] text-slate-600 dark:text-slate-400">
               {me.user.email || me.user.phone || me.user.accountType}
             </div>
           </div>
@@ -292,7 +292,7 @@ export function PortalShell({
   return (
     <div className="flex min-h-screen">
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r surface lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-hidden">
+      <aside className="hidden w-[272px] shrink-0 border-r surface lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-hidden">
         {sidebarContent}
       </aside>
 

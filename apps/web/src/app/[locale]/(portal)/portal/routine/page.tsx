@@ -28,7 +28,7 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
   const { hasPermission } = useAuth();
   const canManage = hasPermission(PERMISSIONS.ACADEMIC_ROUTINE_MANAGE);
 
-  const [sections, setSections] = useState<Array<{ id: string; name: string; classLevel: { nameEn: string; nameBn?: string } }>>([]);
+  const [sections, setSections] = useState<Array<{ id: string; name: string; classLevel: { nameEn: string; nameBn?: string }; version?: { nameEn: string; code?: string } }>>([]);
   const [subjects, setSubjects] = useState<Array<{ id: string; nameEn: string; nameBn?: string }>>([]);
   const [staff, setStaff] = useState<Array<{ id: string; fullName: string }>>([]);
   const [sectionId, setSectionId] = useState('');
@@ -50,9 +50,8 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
       setSections(d.sections);
       setSubjects(d.subjects);
       const firstSec = d.sections[0]?.id || '';
-      setSectionId(firstSec);
+      setSectionId((prev) => prev || firstSec);
       setForm((p) => ({ ...p, subjectId: p.subjectId || d.subjects[0]?.id || '' }));
-      loadSlots(firstSec);
     }).catch(() => {});
     if (canManage) {
       apiFetch<typeof staff>('/erp/staff').then((st) => {
@@ -61,6 +60,10 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
       }).catch(() => {});
     }
   }, [canManage]);
+
+  useEffect(() => {
+    if (sectionId) loadSlots(sectionId);
+  }, [sectionId]);
 
   const openAdd = () => {
     setError('');
@@ -137,12 +140,22 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
             </span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <select value={sectionId} onChange={(e) => { setSectionId(e.target.value); loadSlots(e.target.value); }} className="rounded-xl border surface px-3 py-2 text-xs font-bold">
-            {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name}</option>)}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={sectionId}
+            onChange={(e) => setSectionId(e.target.value)}
+            aria-label={isBn ? 'শ্রেণি ও সেকশন নির্বাচন' : 'Select class and section'}
+            className="min-w-[210px] rounded-xl border surface px-3.5 py-2 text-xs font-bold sm:text-sm"
+          >
+            {sections.map((s) => (
+              <option key={s.id} value={s.id}>
+                {isBn ? (s.classLevel.nameBn || s.classLevel.nameEn) : s.classLevel.nameEn} — {s.name}
+                {s.version?.code ? ` (${s.version.code})` : ''}
+              </option>
+            ))}
           </select>
           {canManage && (
-            <button type="button" onClick={openAdd} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white">
+            <button type="button" onClick={openAdd} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 sm:text-sm">
               <Plus className="h-4 w-4" /> {isBn ? 'পিরিয়ড যোগ' : 'Add Slot'}
             </button>
           )}

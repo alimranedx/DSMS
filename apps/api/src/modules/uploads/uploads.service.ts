@@ -97,7 +97,7 @@ export class UploadsService {
           .toBuffer();
       } else {
         processed = await pipeline
-          .resize(400, 400, { fit: 'cover', position: 'attention' })
+          .resize(400, 400, { fit: 'cover', position: 'north' })
           .webp({ quality: 84 })
           .toBuffer();
       }

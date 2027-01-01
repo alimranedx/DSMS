@@ -393,14 +393,22 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
             </thead>
             <tbody className="divide-y dark:divide-slate-800">
               {fees.map((f) => (
-                <tr key={f.id}>
+                <tr key={f.id} className="hover:bg-brand-50/40 dark:hover:bg-brand-950/20">
                   <td className="px-4 py-3">
                     <div className="font-bold">{isBn ? f.labelBn : f.labelEn}</div>
-                    <div className="text-[11px] text-muted">{f.category}</div>
+                    <div className="text-[11px] font-medium text-muted">
+                      {f.category.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+                    </div>
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs">{f.versionCode}</td>
-                  <td className="px-4 py-3 text-xs">{f.billingCycle}</td>
-                  <td className="px-4 py-3 text-right font-extrabold">৳ {f.amount}</td>
+                  <td className="px-4 py-3 text-xs font-semibold">
+                    <span className="rounded-full surface-muted px-2.5 py-0.5 text-[11px]">
+                      {f.versionCode === 'ALL' ? (isBn ? 'সকল ভার্সন' : 'All Versions') : f.versionCode === 'BANGLA' ? (isBn ? 'বাংলা' : 'Bangla') : (isBn ? 'ইংরেজি' : 'English')}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-xs font-medium">
+                    {f.billingCycle.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+                  </td>
+                  <td className="px-4 py-3 text-right font-extrabold tabular-nums">৳ {Number(f.amount).toLocaleString()}</td>
                   <td className="px-4 py-3">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

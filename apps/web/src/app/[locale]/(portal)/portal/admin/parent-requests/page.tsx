@@ -74,8 +74,18 @@ export default function ParentRequestsPage({ params }: { params: Promise<{ local
       )}
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border surface p-10 text-center text-sm text-muted">
-          {isBn ? 'কোনো ভেরিফিকেশন অনুরোধ নেই।' : 'No parent link requests found.'}
+        <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed surface p-12 text-center shadow-card">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+            <UserCheck className="h-6 w-6" />
+          </span>
+          <h3 className="mt-4 text-base font-extrabold">
+            {isBn ? 'কোনো পেন্ডিং অনুরোধ নেই' : 'All Caught Up!'}
+          </h3>
+          <p className="mt-1 max-w-sm text-xs text-muted sm:text-sm">
+            {isBn
+              ? 'কোনো অভিভাবক সন্তানের তথ্য দিয়ে নতুন রেজিস্ট্রেশন করলে সেটি যাচাইয়ের জন্য এখানে দেখাবে।'
+              : 'When parents register using child info (Student ID + DOB), requests will appear here for office verification.'}
+          </p>
         </div>
       ) : (
         <div className="space-y-3">
