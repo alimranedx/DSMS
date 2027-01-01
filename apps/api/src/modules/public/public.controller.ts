@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { publicAdmissionInquirySchema } from '@ais/shared';
 import { Public } from '../../common/decorators/public.decorator';
@@ -65,11 +65,13 @@ export class PublicController {
 
   @Public()
   @Get('notices')
-  async getPublicNotices() {
+  async getPublicNotices(@Query('limit') limit?: string) {
+    const parsed = limit ? Number(limit) : 50;
+    const take = Number.isFinite(parsed) ? Math.min(Math.max(Math.floor(parsed), 1), 100) : 50;
     return this.prisma.notice.findMany({
       where: { audience: 'PUBLIC', isPublished: true },
       orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
-      take: 10,
+      take,
       select: {
         id: true,
         slug: true,
@@ -81,5 +83,28 @@ export class PublicController {
         publishedAt: true,
       },
     });
+  }
+
+  @Public()
+  @Get('notices/:slug')
+  async getPublicNoticeBySlug(@Param('slug') slug: string) {
+    const notice = await this.prisma.notice.findFirst({
+      where: { slug, audience: 'PUBLIC', isPublished: true },
+      select: {
+        id: true,
+        slug: true,
+        titleEn: true,
+        titleBn: true,
+        bodyEn: true,
+        bodyBn: true,
+        isPinned: true,
+        publishedAt: true,
+        createdAt: true,
+      },
+    });
+    if (!notice) {
+      throw new NotFoundException('Announcement not found');
+    }
+    return notice;
   }
 }

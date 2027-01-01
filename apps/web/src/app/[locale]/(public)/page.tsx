@@ -36,7 +36,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1
 
 async function getPublicNotices(): Promise<PublicNotice[]> {
   try {
-    const res = await fetch(`${API_URL}/public/notices`, {
+    const res = await fetch(`${API_URL}/public/notices?limit=5`, {
       next: { revalidate: 15 },
       signal: AbortSignal.timeout(2500),
     });
@@ -58,9 +58,10 @@ export default async function PublicHomePage({
   const t = getMessages(locale);
 
   const liveNotices = await getPublicNotices();
+  const hasMoreNotices = liveNotices.length > 4;
   const noticesToShow: PublicNotice[] =
     liveNotices.length > 0
-      ? liveNotices
+      ? liveNotices.slice(0, 4)
       : [
           {
             id: 'fallback-1',
@@ -582,32 +583,63 @@ export default async function PublicHomePage({
             }`}
           >
             {noticesToShow.map((n) => (
-              <div key={n.id} className="rounded-3xl border surface p-6 shadow-card">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
-                  <Calendar className="h-3.5 w-3.5 text-brand-600" />
-                  <span>
-                    {n.publishedAt
-                      ? new Date(n.publishedAt).toLocaleDateString(
-                          isBn ? 'bn-BD' : 'en-GB',
-                          { year: 'numeric', month: 'short', day: 'numeric' },
-                        )
-                      : isBn
-                        ? 'নোটিশ'
-                        : 'Announcement'}
-                  </span>
-                  {n.isPinned && (
-                    <span className="rounded-full bg-gold-400/20 px-2.5 py-0.5 text-[10px] font-bold text-gold-600 dark:text-gold-400">
-                      {isBn ? 'গুরুত্বপূর্ণ' : 'Pinned'}
+              <div
+                key={n.id}
+                className="group flex flex-col justify-between rounded-3xl border surface p-6 shadow-card transition hover:-translate-y-0.5 hover:border-brand-400"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
+                    <Calendar className="h-3.5 w-3.5 text-brand-600" />
+                    <span>
+                      {n.publishedAt
+                        ? new Date(n.publishedAt).toLocaleDateString(
+                            isBn ? 'bn-BD' : 'en-GB',
+                            { year: 'numeric', month: 'short', day: 'numeric' },
+                          )
+                        : isBn
+                          ? 'নোটিশ'
+                          : 'Announcement'}
                     </span>
-                  )}
+                    {n.isPinned && (
+                      <span className="rounded-full bg-gold-400/20 px-2.5 py-0.5 text-[10px] font-bold text-gold-600 dark:text-gold-400">
+                        {isBn ? 'গুরুত্বপূর্ণ' : 'Pinned'}
+                      </span>
+                    )}
+                  </div>
+                  <Link href={`/${locale}/notices/${n.slug}`} className="block">
+                    <h3 className="mt-3 text-lg font-extrabold group-hover:text-brand-700 dark:group-hover:text-brand-300 transition">
+                      {isBn ? n.titleBn : n.titleEn}
+                    </h3>
+                  </Link>
+                  <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-muted">
+                    {isBn ? n.bodyBn : n.bodyEn}
+                  </p>
                 </div>
-                <h3 className="mt-3 text-lg font-extrabold">{isBn ? n.titleBn : n.titleEn}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                  {isBn ? n.bodyBn : n.bodyEn}
-                </p>
+
+                <div className="mt-4 pt-2">
+                  <Link
+                    href={`/${locale}/notices/${n.slug}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline dark:text-brand-400"
+                  >
+                    {isBn ? 'বিস্তারিত দেখুন' : 'View details'}
+                    <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
+
+          {hasMoreNotices && (
+            <div className="mt-8 text-center">
+              <Link
+                href={`/${locale}/notices`}
+                className="inline-flex items-center gap-2 rounded-2xl border border-brand-600/30 bg-white px-6 py-3 text-sm font-bold text-brand-700 shadow-sm hover:border-brand-600 hover:bg-brand-600 hover:text-white dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-brand-600 dark:hover:text-white transition"
+              >
+                {isBn ? 'সকল ঘোষণা দেখুন' : 'View all announcements'}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 
