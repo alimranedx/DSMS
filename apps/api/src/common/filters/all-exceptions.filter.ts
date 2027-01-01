@@ -32,14 +32,32 @@ export class AllExceptionsFilter implements ExceptionFilter {
         issues = b.issues;
       }
     } else if (exception && typeof exception === 'object' && 'code' in exception) {
-      const code = (exception as { code?: string }).code;
+      const prismaErr = exception as { code?: string; meta?: { target?: string | string[] } };
+      const code = prismaErr.code;
+      const targetRaw = prismaErr.meta?.target;
+      const targetStr = Array.isArray(targetRaw) ? targetRaw.join('_') : String(targetRaw || '');
+
       // Cleanly map common Prisma error codes without leaking DB internals
       if (code === 'P2002') {
         status = HttpStatus.CONFLICT;
-        message = 'A record with this unique value already exists';
+        if (/sections/i.test(targetStr)) {
+          message = 'This section already exists for the selected version, shift, and class level.';
+        } else if (/subjects.*code/i.test(targetStr) || /code/i.test(targetStr)) {
+          message = 'A record with this code already exists. Please choose a unique code.';
+        } else if (/email/i.test(targetStr)) {
+          message = 'This email address is already registered.';
+        } else if (/phone/i.test(targetStr)) {
+          message = 'This mobile number is already registered.';
+        } else if (/payroll/i.test(targetStr) || /monthPeriod/i.test(targetStr)) {
+          message = 'A payroll record already exists for this staff member and month.';
+        } else if (/studentCode/i.test(targetStr)) {
+          message = 'A student with this Student ID already exists.';
+        } else {
+          message = 'A duplicate record already exists. Please check the fields and try again.';
+        }
       } else if (code === 'P2025') {
         status = HttpStatus.NOT_FOUND;
-        message = 'Requested record not found';
+        message = 'Requested record not found.';
       }
     }
 

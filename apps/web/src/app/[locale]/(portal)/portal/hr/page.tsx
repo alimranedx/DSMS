@@ -136,7 +136,7 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
           <form
             onSubmit={submit}
             autoComplete="off"
-            className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl"
+            className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="font-extrabold">

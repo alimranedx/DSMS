@@ -321,13 +321,29 @@ export class SchoolErpService {
     roomNumber?: string | null;
   }) {
     const { campus } = await this.getCampusAndYear();
+    const cleanName = body.name.trim();
+    const existing = await this.prisma.section.findFirst({
+      where: {
+        campusId: campus.id,
+        versionId: body.versionId,
+        shiftId: body.shiftId,
+        classLevelId: body.classLevelId,
+        name: cleanName,
+      },
+      include: { version: true, shift: true, classLevel: true },
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Section "${cleanName}" already exists for ${existing.classLevel.nameEn} (${existing.version.nameEn}, ${existing.shift.nameEn}).`,
+      );
+    }
     return this.prisma.section.create({
       data: {
         campusId: campus.id,
         versionId: body.versionId,
         shiftId: body.shiftId,
         classLevelId: body.classLevelId,
-        name: body.name.trim(),
+        name: cleanName,
         capacity: Number(body.capacity ?? 35),
         roomNumber: body.roomNumber?.trim() || null,
       },
@@ -342,9 +358,14 @@ export class SchoolErpService {
     isOptional?: boolean;
     religion?: string | null;
   }) {
+    const code = body.code.trim().toUpperCase();
+    const existing = await this.prisma.subject.findUnique({ where: { code } });
+    if (existing) {
+      throw new ConflictException(`Subject code "${code}" already exists (${existing.nameEn}).`);
+    }
     return this.prisma.subject.create({
       data: {
-        code: body.code.trim().toUpperCase(),
+        code,
         nameEn: body.nameEn.trim(),
         nameBn: body.nameBn.trim(),
         isOptional: Boolean(body.isOptional),

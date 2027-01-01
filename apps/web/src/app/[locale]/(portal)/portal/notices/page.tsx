@@ -27,6 +27,7 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
 
   const [notices, setNotices] = useState<NoticeRow[]>([]);
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState('');
   const [form, setForm] = useState({ titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', audience: 'PUBLIC', isPinned: false });
 
   const load = () => {
@@ -39,10 +40,15 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/erp/notices', { method: 'POST', body: JSON.stringify({ ...form, isPublished: true }) });
-    setOpen(false);
-    setForm({ titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', audience: 'PUBLIC', isPinned: false });
-    load();
+    setError('');
+    try {
+      await apiFetch('/erp/notices', { method: 'POST', body: JSON.stringify({ ...form, isPublished: true }) });
+      setOpen(false);
+      setForm({ titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', audience: 'PUBLIC', isPinned: false });
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to publish notice');
+    }
   };
 
   return (
@@ -58,7 +64,7 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
           </p>
         </div>
         {canManage && (
-          <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <button type="button" onClick={() => { setError(''); setOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
             <Plus className="h-4 w-4" /> {isBn ? 'নতুন নোটিশ' : 'Publish Notice'}
           </button>
         )}
@@ -84,8 +90,9 @@ export default function NoticesCmsPage({ params }: { params: Promise<{ locale: s
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submit} className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন নোটিশ প্রকাশ করুন' : 'Publish Notice'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submit} className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন নোটিশ প্রকাশ করুন' : 'Publish Notice'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'কাদের জন্য *' : 'Audience *'}</label>
               <select value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">

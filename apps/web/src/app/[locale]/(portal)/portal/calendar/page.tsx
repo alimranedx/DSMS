@@ -25,6 +25,7 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
 
   const [rows, setRows] = useState<HolidayRow[]>([]);
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState('');
   const [form, setForm] = useState({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
 
   const load = () => {
@@ -37,10 +38,15 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/b2/holidays', { method: 'POST', body: JSON.stringify(form) });
-    setOpen(false);
-    setForm({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
-    load();
+    setError('');
+    try {
+      await apiFetch('/b2/holidays', { method: 'POST', body: JSON.stringify(form) });
+      setOpen(false);
+      setForm({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save holiday');
+    }
   };
 
   return (
@@ -56,7 +62,7 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
           </p>
         </div>
         {canManage && (
-          <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <button type="button" onClick={() => { setError(''); setOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
             <Plus className="h-4 w-4" /> {isBn ? 'নতুন ছুটি যোগ' : 'Add Holiday'}
           </button>
         )}
@@ -85,8 +91,9 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন ছুটি যোগ করুন' : 'Add Holiday'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submit} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন ছুটি যোগ করুন' : 'Add Holiday'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিরোনাম (ইংরেজি) *' : 'Holiday Title (English) *'}</label>
               <input required placeholder="e.g. Independence Day" value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />

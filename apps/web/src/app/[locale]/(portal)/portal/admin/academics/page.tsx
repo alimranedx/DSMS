@@ -58,6 +58,7 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
 
   const submitSection = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     try {
       await apiFetch('/erp/sections', { method: 'POST', body: JSON.stringify(secForm) });
       setSecModal(false);
@@ -70,6 +71,7 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
 
   const submitSubject = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     try {
       await apiFetch('/erp/subjects', { method: 'POST', body: JSON.stringify(subjForm) });
       setSubjModal(false);
@@ -94,17 +96,17 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
         </div>
         {canManage && (
           <div className="flex gap-2">
-            <button type="button" onClick={() => setSecModal(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">
+            <button type="button" onClick={() => { setError(''); setSecModal(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">
               <Plus className="h-4 w-4" /> {isBn ? 'নতুন সেকশন' : 'Add Section'}
             </button>
-            <button type="button" onClick={() => setSubjModal(true)} className="inline-flex items-center gap-1.5 rounded-xl border surface px-4 py-2 text-xs font-bold hover:border-brand-500">
+            <button type="button" onClick={() => { setError(''); setSubjModal(true); }} className="inline-flex items-center gap-1.5 rounded-xl border surface px-4 py-2 text-xs font-bold hover:border-brand-500">
               <Plus className="h-4 w-4" /> {isBn ? 'নতুন বিষয়' : 'Add Subject'}
             </button>
           </div>
         )}
       </div>
 
-      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</div>}
+      {!secModal && !subjModal && error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
 
       {/* Sections Table */}
       <div className="rounded-2xl border surface p-5 shadow-card">
@@ -157,8 +159,9 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
       {/* Add Section Modal */}
       {secModal && data && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submitSection} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h3 className="font-extrabold">{isBn ? 'নতুন সেকশন যোগ করুন' : 'Add Section'}</h3><button type="button" onClick={() => setSecModal(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submitSection} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h3 className="font-extrabold">{isBn ? 'নতুন সেকশন যোগ করুন' : 'Add Section'}</h3><button type="button" onClick={() => { setError(''); setSecModal(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ভার্সন *' : 'Academic Version *'}</label>
               <select value={secForm.versionId} onChange={(e) => setSecForm({ ...secForm, versionId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
@@ -199,8 +202,9 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
       {/* Add Subject Modal */}
       {subjModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submitSubject} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h3 className="font-extrabold">{isBn ? 'নতুন বিষয় যোগ করুন' : 'Add Subject'}</h3><button type="button" onClick={() => setSubjModal(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submitSubject} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h3 className="font-extrabold">{isBn ? 'নতুন বিষয় যোগ করুন' : 'Add Subject'}</h3><button type="button" onClick={() => { setError(''); setSubjModal(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিষয়ের কোড *' : 'Subject Code *'}</label>
               <input required placeholder="e.g. BGS" value={subjForm.code} onChange={(e) => setSubjForm({ ...subjForm, code: e.target.value.toUpperCase() })} className="w-full rounded-xl border surface px-3 py-2 text-sm font-mono uppercase" />

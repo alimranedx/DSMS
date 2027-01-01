@@ -48,6 +48,7 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ nameEn: '', nameBn: '', termCode: 'HALF_YEARLY', startDate: '' });
+  const [error, setError] = useState('');
 
   const loadExams = () => {
     apiFetch<ExamRow[]>('/erp/exams').then((list) => {
@@ -81,32 +82,42 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
   };
 
   const saveMarks = async () => {
-    await apiFetch(`/erp/exams/${examId}/marks/bulk`, {
-      method: 'POST',
-      body: JSON.stringify({
-        sectionId,
-        subjectId,
-        fullMarks: 100,
-        items: sheet.map((r) => ({
-          studentId: r.studentId,
-          writtenMarks: r.writtenMarks,
-          oralMarks: r.oralMarks,
-          ctMarks: r.ctMarks,
-        })),
-      }),
-    });
-    const refreshed = await apiFetch<MarkRow[]>(`/erp/exams/${examId}/marks?sectionId=${sectionId}&subjectId=${subjectId}`);
-    setSheet(refreshed);
-    setSaved(true);
-    loadExams();
+    setError('');
+    try {
+      await apiFetch(`/erp/exams/${examId}/marks/bulk`, {
+        method: 'POST',
+        body: JSON.stringify({
+          sectionId,
+          subjectId,
+          fullMarks: 100,
+          items: sheet.map((r) => ({
+            studentId: r.studentId,
+            writtenMarks: r.writtenMarks,
+            oralMarks: r.oralMarks,
+            ctMarks: r.ctMarks,
+          })),
+        }),
+      });
+      const refreshed = await apiFetch<MarkRow[]>(`/erp/exams/${examId}/marks?sectionId=${sectionId}&subjectId=${subjectId}`);
+      setSheet(refreshed);
+      setSaved(true);
+      loadExams();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save marks');
+    }
   };
 
   const createExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/erp/exams', { method: 'POST', body: JSON.stringify(form) });
-    setOpen(false);
-    setForm({ nameEn: '', nameBn: '', termCode: 'HALF_YEARLY', startDate: '' });
-    loadExams();
+    setError('');
+    try {
+      await apiFetch('/erp/exams', { method: 'POST', body: JSON.stringify(form) });
+      setOpen(false);
+      setForm({ nameEn: '', nameBn: '', termCode: 'HALF_YEARLY', startDate: '' });
+      loadExams();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create exam');
+    }
   };
 
   const togglePub = async (ex: ExamRow) => {
@@ -186,6 +197,12 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
         )}
       </div>
 
+      {!open && error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+          {error}
+        </div>
+      )}
+
       {saved && (
         <div className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-bold text-brand-800 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-300">
           <Check className="h-4 w-4" /> Marks saved & GPA calculated!
@@ -223,8 +240,9 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={createExam} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন পরীক্ষা তৈরি করুন' : 'Create Exam'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={createExam} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন পরীক্ষা তৈরি করুন' : 'Create Exam'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পরীক্ষার নাম (ইংরেজি) *' : 'Exam Name (English) *'}</label>
               <input required placeholder="e.g. Final Examination 2027" value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />

@@ -43,6 +43,7 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
   const [staff, setStaff] = useState<Array<{ id: string; fullName: string }>>([]);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [error, setError] = useState('');
   const [leaveForm, setLeaveForm] = useState({ leaveType: 'CASUAL', startDate: '2027-01-10', endDate: '2027-01-11', reason: '' });
   const [payForm, setPayForm] = useState({ staffUserId: '', monthPeriod: '2027-02', basicSalary: 18000, allowance: 2000, festivalBonus: 0, deduction: 0 });
 
@@ -63,16 +64,27 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
 
   const submitLeave = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/b2/leaves', { method: 'POST', body: JSON.stringify(leaveForm) });
-    setLeaveOpen(false);
-    load();
+    setError('');
+    try {
+      await apiFetch('/b2/leaves', { method: 'POST', body: JSON.stringify(leaveForm) });
+      setLeaveOpen(false);
+      setLeaveForm((p) => ({ ...p, reason: '' }));
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to submit leave request');
+    }
   };
 
   const submitPayroll = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/b2/payroll', { method: 'POST', body: JSON.stringify(payForm) });
-    setPayOpen(false);
-    load();
+    setError('');
+    try {
+      await apiFetch('/b2/payroll', { method: 'POST', body: JSON.stringify(payForm) });
+      setPayOpen(false);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save payroll draft');
+    }
   };
 
   return (
@@ -88,9 +100,9 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
           </p>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setLeaveOpen(true)} className="inline-flex items-center gap-1 rounded-xl border surface px-3.5 py-2 text-xs font-bold"><Plus className="h-3.5 w-3.5" /> Apply Leave</button>
+          <button type="button" onClick={() => { setError(''); setLeaveOpen(true); }} className="inline-flex items-center gap-1 rounded-xl border surface px-3.5 py-2 text-xs font-bold"><Plus className="h-3.5 w-3.5" /> Apply Leave</button>
           {canPreparePayroll && (
-            <button type="button" onClick={() => setPayOpen(true)} className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Add Payroll</button>
+            <button type="button" onClick={() => { setError(''); setPayOpen(true); }} className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white"><Plus className="h-3.5 w-3.5" /> Add Payroll</button>
           )}
         </div>
       </div>
@@ -152,8 +164,9 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
 
       {leaveOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submitLeave} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'ছুটির আবেদন' : 'Apply Leave'}</h2><button type="button" onClick={() => setLeaveOpen(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submitLeave} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'ছুটির আবেদন' : 'Apply Leave'}</h2><button type="button" onClick={() => { setError(''); setLeaveOpen(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ছুটির ধরন *' : 'Leave Type *'}</label>
               <select value={leaveForm.leaveType} onChange={(e) => setLeaveForm({ ...leaveForm, leaveType: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
@@ -181,8 +194,9 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
 
       {payOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submitPayroll} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'বেতন খসড়া তৈরি করুন' : 'Create Payroll Draft'}</h2><button type="button" onClick={() => setPayOpen(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submitPayroll} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'বেতন খসড়া তৈরি করুন' : 'Create Payroll Draft'}</h2><button type="button" onClick={() => { setError(''); setPayOpen(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিক্ষক / স্টাফ *' : 'Staff Member *'}</label>
               <select value={payForm.staffUserId} onChange={(e) => setPayForm({ ...payForm, staffUserId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">

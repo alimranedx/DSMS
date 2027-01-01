@@ -290,8 +290,8 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
         </Link>
       </div>
 
-      {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+      {!editingFee && !editingFacility && !editingInfo && error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
           {error}
         </div>
       )}
@@ -535,10 +535,15 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
               <h2 className="text-lg font-extrabold">
                 {editingFee.id ? 'Edit Fee Item' : 'Add Fee Item'}
               </h2>
-              <button type="button" onClick={() => setEditingFee(null)}>
+              <button type="button" onClick={() => { setError(''); setEditingFee(null); }}>
                 <X className="h-5 w-5" />
               </button>
             </div>
+            {error && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                {error}
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-xs font-semibold">
@@ -705,10 +710,15 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
               <h2 className="text-lg font-extrabold">
                 {editingFacility.id ? 'Edit Facility' : 'Add Facility'}
               </h2>
-              <button type="button" onClick={() => setEditingFacility(null)}>
+              <button type="button" onClick={() => { setError(''); setEditingFacility(null); }}>
                 <X className="h-5 w-5" />
               </button>
             </div>
+            {error && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                {error}
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-xs font-semibold">
@@ -845,10 +855,15 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
               <h2 className="text-lg font-extrabold">
                 {editingInfo.id ? 'Edit Info Section' : 'Add Additional Info'}
               </h2>
-              <button type="button" onClick={() => setEditingInfo(null)}>
+              <button type="button" onClick={() => { setError(''); setEditingInfo(null); }}>
                 <X className="h-5 w-5" />
               </button>
             </div>
+            {error && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                {error}
+              </div>
+            )}
 
             <label className="block text-xs font-semibold">
               Section Type

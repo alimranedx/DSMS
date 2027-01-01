@@ -125,7 +125,7 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
           </p>
         </div>
         {canCreate && (
-          <button type="button" onClick={() => setAdmitOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700">
+          <button type="button" onClick={() => { setError(''); setAdmitOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700">
             <Plus className="h-4 w-4" /> {isBn ? 'নতুন শিক্ষার্থী ভর্তি' : 'Admit New Student'}
           </button>
         )}
@@ -150,7 +150,7 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
         </div>
       )}
 
-      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</div>}
+      {!admitOpen && error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
 
       <div className="flex gap-2">
         <div className="relative flex-1 max-w-md">
@@ -212,7 +212,8 @@ export default function StudentsPage({ params }: { params: Promise<{ locale: str
       {admitOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitAdmit} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">{isBn ? 'নতুন শিক্ষার্থী ভর্তি' : 'Admit New Student'}</h2><button type="button" onClick={() => setAdmitOpen(false)}><X className="h-5 w-5" /></button></div>
+            <div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">{isBn ? 'নতুন শিক্ষার্থী ভর্তি' : 'Admit New Student'}</h2><button type="button" onClick={() => { setError(''); setAdmitOpen(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিক্ষার্থীর নাম (ইংরেজি) *' : 'Student Name (English) *'}</label>

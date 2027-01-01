@@ -37,6 +37,7 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
   const [sections, setSections] = useState<Array<{ id: string; name: string; classLevel: { nameEn: string }; version: { nameEn: string } }>>([]);
   const [filter, setFilter] = useState('');
   const [genModal, setGenModal] = useState(false);
+  const [error, setError] = useState('');
   const [payInv, setPayInv] = useState<InvoiceRow | null>(null);
   const [receipt, setReceipt] = useState<{ paymentId?: string; receiptNo: string; studentName: string; title: string; amount: number; method: string; txRef?: string; voided?: boolean } | null>(null);
   const [genForm, setGenForm] = useState({ sectionId: '', title: 'Tuition Fee — February 2027', billingPeriod: '2027-02', amountDue: 2200, discount: 0, dueDate: '2027-02-10' });
@@ -59,33 +60,43 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
 
   const submitGen = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch<{ created: number; skipped: number }>('/erp/fees/generate-section', {
-      method: 'POST',
-      body: JSON.stringify(genForm),
-    });
-    setGenModal(false);
-    setMsg(`Generated ${res.created} invoice(s), skipped ${res.skipped} duplicate(s).`);
-    load();
+    setError('');
+    try {
+      const res = await apiFetch<{ created: number; skipped: number }>('/erp/fees/generate-section', {
+        method: 'POST',
+        body: JSON.stringify(genForm),
+      });
+      setGenModal(false);
+      setMsg(`Generated ${res.created} invoice(s), skipped ${res.skipped} duplicate(s).`);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to generate invoices');
+    }
   };
 
   const submitPay = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payInv) return;
-    const res = await apiFetch<{ payment: { receiptNo: string; amount: number; method: string; txReference: string | null } }>('/erp/fees/payments', {
-      method: 'POST',
-      body: JSON.stringify({ invoiceId: payInv.id, ...payForm }),
-    });
-    setReceipt({
-      paymentId: (res.payment as { id?: string }).id,
-      receiptNo: res.payment.receiptNo,
-      studentName: isBn ? payInv.student.nameBn : payInv.student.nameEn,
-      title: payInv.title,
-      amount: res.payment.amount,
-      method: res.payment.method,
-      txRef: res.payment.txReference ?? undefined,
-    });
-    setPayInv(null);
-    load();
+    setError('');
+    try {
+      const res = await apiFetch<{ payment: { receiptNo: string; amount: number; method: string; txReference: string | null } }>('/erp/fees/payments', {
+        method: 'POST',
+        body: JSON.stringify({ invoiceId: payInv.id, ...payForm }),
+      });
+      setReceipt({
+        paymentId: (res.payment as { id?: string }).id,
+        receiptNo: res.payment.receiptNo,
+        studentName: isBn ? payInv.student.nameBn : payInv.student.nameEn,
+        title: payInv.title,
+        amount: res.payment.amount,
+        method: res.payment.method,
+        txRef: res.payment.txReference ?? undefined,
+      });
+      setPayInv(null);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Payment failed');
+    }
   };
 
   const totalDue = invoices.reduce((a, i) => a + i.balance, 0);
@@ -216,8 +227,9 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
       {/* Generate Section Invoices Modal */}
       {genModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submitGen} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'সেকশন ইনভয়েস তৈরি করুন' : 'Generate Monthly Section Invoices'}</h2><button type="button" onClick={() => setGenModal(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submitGen} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'সেকশন ইনভয়েস তৈরি করুন' : 'Generate Monthly Section Invoices'}</h2><button type="button" onClick={() => { setError(''); setGenModal(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শ্রেণি ও সেকশন *' : 'Class & Section *'}</label>
               <select value={genForm.sectionId} onChange={(e) => setGenForm({ ...genForm, sectionId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
@@ -246,8 +258,9 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
       {/* Collect Payment Modal */}
       {payInv && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submitPay} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'ফি আদায়' : 'Collect Payment'} · {payInv.student.nameEn}</h2><button type="button" onClick={() => setPayInv(null)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submitPay} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'ফি আদায়' : 'Collect Payment'} · {payInv.student.nameEn}</h2><button type="button" onClick={() => { setError(''); setPayInv(null); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div className="rounded-xl surface-muted p-3 text-xs">{isBn ? 'বকেয়া পরিমাণ:' : 'Balance due:'} <strong>৳ {payInv.balance}</strong></div>
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'আদায়কৃত পরিমাণ (৳) *' : 'Payment Amount (৳) *'}</label>

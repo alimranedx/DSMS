@@ -28,6 +28,7 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
 
   const [data, setData] = useState<CashbookData>({ summary: { totalIncome: 0, totalExpense: 0, netBalance: 0 }, entries: [] });
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState('');
   const [form, setForm] = useState({ type: 'EXPENSE', category: 'Utilities', title: '', amount: 0, method: 'CASH', entryDate: new Date().toISOString().slice(0, 10) });
 
   const load = () => {
@@ -40,10 +41,15 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/erp/accounts/cashbook', { method: 'POST', body: JSON.stringify(form) });
-    setOpen(false);
-    setForm((p) => ({ ...p, title: '', amount: 0 }));
-    load();
+    setError('');
+    try {
+      await apiFetch('/erp/accounts/cashbook', { method: 'POST', body: JSON.stringify(form) });
+      setOpen(false);
+      setForm((p) => ({ ...p, title: '', amount: 0 }));
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save entry');
+    }
   };
 
   return (
@@ -59,7 +65,7 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
           </p>
         </div>
         {canManage && (
-          <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <button type="button" onClick={() => { setError(''); setOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
             <Plus className="h-4 w-4" /> {isBn ? 'নতুন এন্ট্রি' : 'Add Entry'}
           </button>
         )}
@@ -110,8 +116,9 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={submit} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন ক্যাশবুক এন্ট্রি' : 'New Cashbook Entry'}</h2><button type="button" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={submit} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন ক্যাশবুক এন্ট্রি' : 'New Cashbook Entry'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+            {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ধরন *' : 'Type *'}</label>
