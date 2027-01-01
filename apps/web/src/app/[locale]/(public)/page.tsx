@@ -594,7 +594,7 @@ export default async function PublicHomePage({
                       {n.publishedAt
                         ? new Date(n.publishedAt).toLocaleDateString(
                             isBn ? 'bn-BD' : 'en-GB',
-                            { year: 'numeric', month: 'short', day: 'numeric' },
+                            { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Dhaka' },
                           )
                         : isBn
                           ? 'নোটিশ'

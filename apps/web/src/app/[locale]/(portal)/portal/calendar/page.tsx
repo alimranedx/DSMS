@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Calendar, Plus, Trash2, X } from 'lucide-react';
+import { Calendar, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -25,27 +25,72 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
 
   const [rows, setRows] = useState<HolidayRow[]>([]);
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [pageError, setPageError] = useState('');
   const [form, setForm] = useState({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
 
   const load = () => {
-    apiFetch<HolidayRow[]>('/b2/holidays').then(setRows).catch(() => {});
+    apiFetch<HolidayRow[]>('/b2/holidays')
+      .then(setRows)
+      .catch((err) => setPageError(err instanceof Error ? err.message : (isBn ? 'ছুটির তালিকা লোড করা যায়নি।' : 'Failed to load holidays.')));
   };
 
   useEffect(() => {
     load();
   }, []);
 
+  const openAdd = () => {
+    setError('');
+    setEditingId(null);
+    setForm({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
+    setOpen(true);
+  };
+
+  const openEdit = (h: HolidayRow) => {
+    setError('');
+    setEditingId(h.id);
+    setForm({
+      titleEn: h.titleEn,
+      titleBn: h.titleBn,
+      holidayType: h.holidayType,
+      startDate: h.startDate.slice(0, 10),
+      endDate: h.endDate.slice(0, 10),
+      note: h.note ?? '',
+    });
+    setOpen(true);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
-      await apiFetch('/b2/holidays', { method: 'POST', body: JSON.stringify(form) });
+      await apiFetch(editingId ? `/b2/holidays/${editingId}` : '/b2/holidays', {
+        method: editingId ? 'PATCH' : 'POST',
+        body: JSON.stringify(form),
+      });
       setOpen(false);
+      setEditingId(null);
       setForm({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save holiday');
+      setError(err instanceof Error ? err.message : (isBn ? 'ছুটি সংরক্ষণ করা যায়নি।' : 'Failed to save holiday'));
+    }
+  };
+
+  const remove = async (h: HolidayRow) => {
+    setPageError('');
+    const ok = window.confirm(
+      isBn
+        ? `"${h.titleBn}" ছুটিটি স্থায়ীভাবে মুছে ফেলতে চান?`
+        : `Delete holiday "${h.titleEn}"? This cannot be undone.`,
+    );
+    if (!ok) return;
+    try {
+      await apiFetch(`/b2/holidays/${h.id}`, { method: 'DELETE' });
+      load();
+    } catch (err) {
+      setPageError(err instanceof Error ? err.message : (isBn ? 'ছুটি মুছে ফেলা যায়নি।' : 'Failed to delete holiday.'));
     }
   };
 
@@ -62,11 +107,13 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
           </p>
         </div>
         {canManage && (
-          <button type="button" onClick={() => { setError(''); setOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <button type="button" onClick={openAdd} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
             <Plus className="h-4 w-4" /> {isBn ? 'নতুন ছুটি যোগ' : 'Add Holiday'}
           </button>
         )}
       </div>
+
+      {pageError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{pageError}</div>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((h) => (
@@ -78,7 +125,10 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
                 {h.holidayType}
               </span>
               {canManage && (
-                <button type="button" onClick={async () => { await apiFetch(`/b2/holidays/${h.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                <div className="flex gap-1">
+                  <button type="button" onClick={() => openEdit(h)} className="rounded-lg border surface p-1.5 hover:border-brand-500" title={isBn ? 'এডিট' : 'Edit'}><Pencil className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => remove(h)} className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30" title={isBn ? 'মুছুন' : 'Delete'}><Trash2 className="h-3.5 w-3.5" /></button>
+                </div>
               )}
             </div>
             <h3 className="mt-3 text-sm font-extrabold">{isBn ? h.titleBn : h.titleEn}</h3>
@@ -92,7 +142,7 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
       {open && (
         <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submit} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন ছুটি যোগ করুন' : 'Add Holiday'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{editingId ? (isBn ? 'ছুটি সম্পাদনা করুন' : 'Edit Holiday') : (isBn ? 'নতুন ছুটি যোগ করুন' : 'Add Holiday')}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
             {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শিরোনাম (ইংরেজি) *' : 'Holiday Title (English) *'}</label>

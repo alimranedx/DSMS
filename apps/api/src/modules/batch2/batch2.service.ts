@@ -46,6 +46,10 @@ export class Batch2Service {
     address?: string;
     note?: string;
   }) {
+    const dob = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
+    if (Number.isNaN(dob.getTime()) || dob > new Date()) {
+      throw new BadRequestException('Student Date of Birth cannot be in the future.');
+    }
     const { campus } = await this.getCampusAndYear();
     const row = await this.prisma.admissionInquiry.create({
       data: {
@@ -113,6 +117,10 @@ export class Batch2Service {
     if (!existing) throw new NotFoundException('Inquiry not found');
     if (existing.status === 'ENROLLED') {
       throw new BadRequestException('Cannot edit an already enrolled inquiry');
+    }
+    const dob = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
+    if (Number.isNaN(dob.getTime()) || dob > new Date()) {
+      throw new BadRequestException('Student Date of Birth cannot be in the future.');
     }
 
     const updated = await this.prisma.admissionInquiry.update({
@@ -285,6 +293,30 @@ export class Batch2Service {
     });
   }
 
+  private async assertUniqueHoliday(
+    campusId: string,
+    titleEn: string,
+    startDate: string,
+    endDate: string,
+    excludeId?: string,
+  ) {
+    const rows = await this.prisma.academicHoliday.findMany({
+      where: {
+        campusId,
+        startDate: new Date(`${startDate}T00:00:00.000Z`),
+        endDate: new Date(`${endDate}T00:00:00.000Z`),
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { titleEn: true },
+    });
+    const dup = rows.find((r) => r.titleEn.trim().toLowerCase() === titleEn.trim().toLowerCase());
+    if (dup) {
+      throw new ConflictException(
+        `Holiday "${titleEn.trim()}" already exists for ${startDate} to ${endDate}.`,
+      );
+    }
+  }
+
   async createHoliday(body: {
     titleEn: string;
     titleBn: string;
@@ -293,7 +325,11 @@ export class Batch2Service {
     endDate: string;
     note?: string;
   }) {
+    if (body.endDate < body.startDate) {
+      throw new BadRequestException('Holiday end date cannot be before start date.');
+    }
     const { campus } = await this.getCampusAndYear();
+    await this.assertUniqueHoliday(campus.id, body.titleEn, body.startDate, body.endDate);
     return this.prisma.academicHoliday.create({
       data: {
         campusId: campus.id,
@@ -307,7 +343,39 @@ export class Batch2Service {
     });
   }
 
+  async updateHoliday(
+    id: string,
+    body: {
+      titleEn: string;
+      titleBn: string;
+      holidayType: HolidayType;
+      startDate: string;
+      endDate: string;
+      note?: string;
+    },
+  ) {
+    const existing = await this.prisma.academicHoliday.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Holiday not found.');
+    if (body.endDate < body.startDate) {
+      throw new BadRequestException('Holiday end date cannot be before start date.');
+    }
+    await this.assertUniqueHoliday(existing.campusId, body.titleEn, body.startDate, body.endDate, id);
+    return this.prisma.academicHoliday.update({
+      where: { id },
+      data: {
+        titleEn: body.titleEn.trim(),
+        titleBn: body.titleBn.trim(),
+        holidayType: body.holidayType,
+        startDate: new Date(`${body.startDate}T00:00:00.000Z`),
+        endDate: new Date(`${body.endDate}T00:00:00.000Z`),
+        note: body.note?.trim() || null,
+      },
+    });
+  }
+
   async deleteHoliday(id: string) {
+    const existing = await this.prisma.academicHoliday.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Holiday not found.');
     await this.prisma.academicHoliday.delete({ where: { id } });
     return { ok: true };
   }
@@ -337,22 +405,25 @@ export class Batch2Service {
     });
   }
 
-  async createRoutineSlot(body: {
-    sectionId: string;
-    subjectId: string;
-    teacherUserId: string;
-    dayOfWeek: SchoolDay;
-    startTime: string;
-    endTime: string;
-    roomNumber?: string;
-  }) {
+  private async assertNoRoutineConflicts(
+    body: {
+      sectionId: string;
+      teacherUserId: string;
+      dayOfWeek: SchoolDay;
+      startTime: string;
+      endTime: string;
+      roomNumber?: string;
+    },
+    excludeId?: string,
+  ) {
     if (body.endTime <= body.startTime) {
-      throw new BadRequestException('End time must be after start time');
+      throw new BadRequestException('End time must be after start time.');
     }
+    const notSelf = excludeId ? { id: { not: excludeId } } : {};
 
-    // Check teacher double-booking conflict!
+    // 1. Check teacher double-booking conflict!
     const teacherConflicts = await this.prisma.classRoutineSlot.findMany({
-      where: { teacherUserId: body.teacherUserId, dayOfWeek: body.dayOfWeek },
+      where: { teacherUserId: body.teacherUserId, dayOfWeek: body.dayOfWeek, ...notSelf },
       include: { section: { include: { classLevel: true } } },
     });
     const clash = teacherConflicts.find(
@@ -364,6 +435,51 @@ export class Batch2Service {
       );
     }
 
+    // 2. Check section double-booking conflict!
+    const sectionSlots = await this.prisma.classRoutineSlot.findMany({
+      where: { sectionId: body.sectionId, dayOfWeek: body.dayOfWeek, ...notSelf },
+      include: { subject: true },
+    });
+    const secClash = sectionSlots.find(
+      (s) => body.startTime < s.endTime && body.endTime > s.startTime,
+    );
+    if (secClash) {
+      throw new ConflictException(
+        `This section already has ${secClash.subject.nameEn} scheduled from ${secClash.startTime} to ${secClash.endTime} on ${body.dayOfWeek}.`,
+      );
+    }
+
+    // 3. Check room double-booking conflict!
+    const roomClean = body.roomNumber?.trim() || null;
+    if (roomClean) {
+      const sameDaySlots = await this.prisma.classRoutineSlot.findMany({
+        where: { dayOfWeek: body.dayOfWeek, roomNumber: { not: null }, ...notSelf },
+        include: { section: { include: { classLevel: true } } },
+      });
+      const roomClash = sameDaySlots.find(
+        (s) =>
+          s.roomNumber?.trim().toLowerCase() === roomClean.toLowerCase() &&
+          body.startTime < s.endTime &&
+          body.endTime > s.startTime,
+      );
+      if (roomClash) {
+        throw new ConflictException(
+          `Room "${roomClean}" is already booked for ${roomClash.section.classLevel.nameEn} (${roomClash.section.name}) from ${roomClash.startTime} to ${roomClash.endTime} on ${body.dayOfWeek}.`,
+        );
+      }
+    }
+  }
+
+  async createRoutineSlot(body: {
+    sectionId: string;
+    subjectId: string;
+    teacherUserId: string;
+    dayOfWeek: SchoolDay;
+    startTime: string;
+    endTime: string;
+    roomNumber?: string;
+  }) {
+    await this.assertNoRoutineConflicts(body);
     return this.prisma.classRoutineSlot.create({
       data: {
         sectionId: body.sectionId,
@@ -378,7 +494,39 @@ export class Batch2Service {
     });
   }
 
+  async updateRoutineSlot(
+    id: string,
+    body: {
+      sectionId: string;
+      subjectId: string;
+      teacherUserId: string;
+      dayOfWeek: SchoolDay;
+      startTime: string;
+      endTime: string;
+      roomNumber?: string;
+    },
+  ) {
+    const existing = await this.prisma.classRoutineSlot.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Routine slot not found.');
+    await this.assertNoRoutineConflicts(body, id);
+    return this.prisma.classRoutineSlot.update({
+      where: { id },
+      data: {
+        sectionId: body.sectionId,
+        subjectId: body.subjectId,
+        teacherUserId: body.teacherUserId,
+        dayOfWeek: body.dayOfWeek,
+        startTime: body.startTime,
+        endTime: body.endTime,
+        roomNumber: body.roomNumber?.trim() || null,
+      },
+      include: { subject: true, teacher: { select: { id: true, fullName: true } } },
+    });
+  }
+
   async deleteRoutineSlot(id: string) {
+    const existing = await this.prisma.classRoutineSlot.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Routine slot not found.');
     await this.prisma.classRoutineSlot.delete({ where: { id } });
     return { ok: true };
   }
@@ -482,8 +630,24 @@ export class Batch2Service {
   ) {
     const targetSection = await this.prisma.section.findUnique({
       where: { id: body.targetSectionId },
+      include: { classLevel: true },
     });
     if (!targetSection) throw new NotFoundException('Target section not found');
+
+    const alreadyInTarget = await this.prisma.studentEnrollment.count({
+      where: {
+        sectionId: targetSection.id,
+        academicYearId: body.targetYearId,
+        status: 'ACTIVE',
+        studentId: { notIn: body.studentIds },
+        student: { deletedAt: null },
+      },
+    });
+    if (alreadyInTarget + body.studentIds.length > targetSection.capacity) {
+      throw new ConflictException(
+        `Cannot promote ${body.studentIds.length} student(s): target section ${targetSection.classLevel.nameEn} - ${targetSection.name} has only ${Math.max(0, targetSection.capacity - alreadyInTarget)} seat(s) left (capacity ${targetSection.capacity}).`,
+      );
+    }
 
     let roll = body.startRollNumber;
     let processed = 0;
@@ -551,18 +715,41 @@ export class Batch2Service {
     staffUserId: string,
     body: { leaveType: LeaveType; startDate: string; endDate: string; reason: string },
   ) {
+    if (body.endDate < body.startDate) {
+      throw new BadRequestException('Leave end date cannot be before start date.');
+    }
+    const start = new Date(`${body.startDate}T00:00:00.000Z`);
+    const end = new Date(`${body.endDate}T00:00:00.000Z`);
+    const overlap = await this.prisma.staffLeaveRequest.findFirst({
+      where: {
+        staffUserId,
+        status: { in: ['PENDING', 'APPROVED'] },
+        startDate: { lte: end },
+        endDate: { gte: start },
+      },
+    });
+    if (overlap) {
+      throw new ConflictException(
+        `You already have a ${overlap.status} leave request overlapping ${overlap.startDate.toISOString().slice(0, 10)} to ${overlap.endDate.toISOString().slice(0, 10)}.`,
+      );
+    }
     return this.prisma.staffLeaveRequest.create({
       data: {
         staffUserId,
         leaveType: body.leaveType,
-        startDate: new Date(`${body.startDate}T00:00:00.000Z`),
-        endDate: new Date(`${body.endDate}T00:00:00.000Z`),
+        startDate: start,
+        endDate: end,
         reason: body.reason.trim(),
       },
     });
   }
 
   async reviewLeave(id: string, status: LeaveStatus, reviewNote: string | undefined, reviewerId: string) {
+    const existing = await this.prisma.staffLeaveRequest.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Leave request not found');
+    if (existing.status !== 'PENDING') {
+      throw new BadRequestException(`This leave request has already been ${existing.status}.`);
+    }
     return this.prisma.staffLeaveRequest.update({
       where: { id },
       data: {
@@ -610,12 +797,24 @@ export class Batch2Service {
     note?: string;
   }) {
     const { campus } = await this.getCampusAndYear();
-    const netPay =
-      Number(body.basicSalary) +
-      Number(body.allowance) +
-      Number(body.festivalBonus) -
-      Number(body.deduction);
-    if (netPay < 0) throw new BadRequestException('Net pay cannot be negative');
+    const basic = Number(body.basicSalary);
+    const allowance = Number(body.allowance);
+    const bonus = Number(body.festivalBonus);
+    const deduction = Number(body.deduction);
+    if (basic < 0 || allowance < 0 || bonus < 0 || deduction < 0) {
+      throw new BadRequestException('Salary, allowance, bonus, and deduction cannot be negative.');
+    }
+    const existing = await this.prisma.payrollRecord.findUnique({
+      where: { staffUserId_monthPeriod: { staffUserId: body.staffUserId, monthPeriod: body.monthPeriod } },
+      include: { staff: { select: { fullName: true } } },
+    });
+    if (existing) {
+      throw new ConflictException(
+        `Payroll for ${existing.staff.fullName} in ${body.monthPeriod} already exists (status: ${existing.status}).`,
+      );
+    }
+    const netPay = basic + allowance + bonus - deduction;
+    if (netPay < 0) throw new BadRequestException('Net pay cannot be negative.');
 
     const row = await this.prisma.payrollRecord.create({
       data: {

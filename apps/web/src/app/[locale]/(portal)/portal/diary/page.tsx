@@ -1,20 +1,22 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { NotebookPen, Plus, Trash2, X } from 'lucide-react';
+import { NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
 
 interface HomeworkRow {
   id: string;
+  sectionId?: string;
+  subjectId?: string | null;
   titleEn: string;
   titleBn: string;
   bodyEn: string;
   bodyBn: string;
   dueDate: string | null;
-  section: { name: string; classLevel: { nameEn: string; nameBn: string } };
-  subject: { nameEn: string; nameBn: string } | null;
+  section: { id?: string; name: string; classLevel: { nameEn: string; nameBn: string } };
+  subject: { id?: string; nameEn: string; nameBn: string } | null;
   author: { fullName: string } | null;
 }
 
@@ -29,11 +31,15 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
   const [sections, setSections] = useState<Array<{ id: string; name: string; classLevel: { nameEn: string } }>>([]);
   const [subjects, setSubjects] = useState<Array<{ id: string; nameEn: string }>>([]);
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [pageError, setPageError] = useState('');
   const [form, setForm] = useState({ sectionId: '', subjectId: '', titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', dueDate: '' });
 
   const load = () => {
-    apiFetch<HomeworkRow[]>('/erp/homework').then(setItems).catch(() => {});
+    apiFetch<HomeworkRow[]>('/erp/homework')
+      .then(setItems)
+      .catch((err) => setPageError(err instanceof Error ? err.message : (isBn ? 'ডায়েরি লোড করা যায়নি।' : 'Failed to load homework.')));
   };
 
   useEffect(() => {
@@ -45,22 +51,59 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
     }).catch(() => {});
   }, []);
 
+  const openAdd = () => {
+    setError('');
+    setEditingId(null);
+    setForm((p) => ({ sectionId: p.sectionId || sections[0]?.id || '', subjectId: '', titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', dueDate: '' }));
+    setOpen(true);
+  };
+
+  const openEdit = (hw: HomeworkRow) => {
+    setError('');
+    setEditingId(hw.id);
+    setForm({
+      sectionId: hw.sectionId || hw.section.id || sections[0]?.id || '',
+      subjectId: hw.subjectId || hw.subject?.id || '',
+      titleEn: hw.titleEn,
+      titleBn: hw.titleBn,
+      bodyEn: hw.bodyEn,
+      bodyBn: hw.bodyBn,
+      dueDate: hw.dueDate ? hw.dueDate.slice(0, 10) : '',
+    });
+    setOpen(true);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
-      await apiFetch('/erp/homework', { method: 'POST', body: JSON.stringify(form) });
+      await apiFetch(editingId ? `/erp/homework/${editingId}` : '/erp/homework', {
+        method: editingId ? 'PATCH' : 'POST',
+        body: JSON.stringify(form),
+      });
       setOpen(false);
-      setForm((p) => ({ ...p, titleEn: '', titleBn: '', bodyEn: '', bodyBn: '' }));
+      setEditingId(null);
+      setForm((p) => ({ ...p, titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', dueDate: '' }));
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to post homework');
+      setError(err instanceof Error ? err.message : (isBn ? 'হোমওয়ার্ক সংরক্ষণ করা যায়নি।' : 'Failed to save homework'));
     }
   };
 
-  const remove = async (id: string) => {
-    await apiFetch(`/erp/homework/${id}`, { method: 'DELETE' });
-    load();
+  const remove = async (hw: HomeworkRow) => {
+    setPageError('');
+    const ok = window.confirm(
+      isBn
+        ? `"${hw.titleBn}" হোমওয়ার্কটি মুছে ফেলতে চান?`
+        : `Delete homework "${hw.titleEn}"? This cannot be undone.`,
+    );
+    if (!ok) return;
+    try {
+      await apiFetch(`/erp/homework/${hw.id}`, { method: 'DELETE' });
+      load();
+    } catch (err) {
+      setPageError(err instanceof Error ? err.message : (isBn ? 'হোমওয়ার্ক মুছে ফেলা যায়নি।' : 'Failed to delete homework.'));
+    }
   };
 
   return (
@@ -76,11 +119,13 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
           </p>
         </div>
         {canManage && (
-          <button type="button" onClick={() => { setError(''); setOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <button type="button" onClick={openAdd} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
             <Plus className="h-4 w-4" /> {isBn ? 'নতুন হোমওয়ার্ক' : 'Post Homework'}
           </button>
         )}
       </div>
+
+      {pageError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{pageError}</div>}
 
       <div className="grid gap-4 md:grid-cols-2">
         {items.map((hw) => (
@@ -97,7 +142,10 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
                 )}
               </div>
               {canManage && (
-                <button type="button" onClick={() => remove(hw.id)} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                <div className="flex gap-1">
+                  <button type="button" onClick={() => openEdit(hw)} className="rounded-lg border surface p-1.5 hover:border-brand-500" title={isBn ? 'এডিট' : 'Edit'}><Pencil className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => remove(hw)} className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30" title={isBn ? 'মুছুন' : 'Delete'}><Trash2 className="h-3.5 w-3.5" /></button>
+                </div>
               )}
             </div>
             <h3 className="mt-3 text-base font-extrabold">{isBn ? hw.titleBn : hw.titleEn}</h3>
@@ -112,7 +160,7 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
       {open && (
         <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submit} className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন হোমওয়ার্ক দিন' : 'Post Homework'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{editingId ? (isBn ? 'হোমওয়ার্ক সম্পাদনা করুন' : 'Edit Homework') : (isBn ? 'নতুন হোমওয়ার্ক দিন' : 'Post Homework')}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
             {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -124,7 +172,7 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিষয়' : 'Subject'}</label>
                 <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-                  <option value="">General / All</option>
+                  <option value="">{isBn ? 'সাধারণ / সকল বিষয়' : 'General / All'}</option>
                   {subjects.map((s) => <option key={s.id} value={s.id}>{s.nameEn}</option>)}
                 </select>
               </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Landmark, Plus, Trash2, X } from 'lucide-react';
+import { Landmark, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -28,27 +28,72 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
 
   const [data, setData] = useState<CashbookData>({ summary: { totalIncome: 0, totalExpense: 0, netBalance: 0 }, entries: [] });
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [pageError, setPageError] = useState('');
   const [form, setForm] = useState({ type: 'EXPENSE', category: 'Utilities', title: '', amount: 0, method: 'CASH', entryDate: new Date().toISOString().slice(0, 10) });
 
   const load = () => {
-    apiFetch<CashbookData>('/erp/accounts/cashbook').then(setData).catch(() => {});
+    apiFetch<CashbookData>('/erp/accounts/cashbook')
+      .then(setData)
+      .catch((err) => setPageError(err instanceof Error ? err.message : (isBn ? 'ক্যাশবুক লোড করা যায়নি।' : 'Failed to load cashbook.')));
   };
 
   useEffect(() => {
     load();
   }, []);
 
+  const openAdd = () => {
+    setError('');
+    setEditingId(null);
+    setForm({ type: 'EXPENSE', category: 'Utilities', title: '', amount: 0, method: 'CASH', entryDate: new Date().toISOString().slice(0, 10) });
+    setOpen(true);
+  };
+
+  const openEdit = (entry: CashbookData['entries'][number]) => {
+    setError('');
+    setEditingId(entry.id);
+    setForm({
+      type: entry.type,
+      category: entry.category,
+      title: entry.title,
+      amount: entry.amount,
+      method: entry.method,
+      entryDate: entry.entryDate.slice(0, 10),
+    });
+    setOpen(true);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
-      await apiFetch('/erp/accounts/cashbook', { method: 'POST', body: JSON.stringify(form) });
+      await apiFetch(editingId ? `/erp/accounts/cashbook/${editingId}` : '/erp/accounts/cashbook', {
+        method: editingId ? 'PATCH' : 'POST',
+        body: JSON.stringify(form),
+      });
       setOpen(false);
+      setEditingId(null);
       setForm((p) => ({ ...p, title: '', amount: 0 }));
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save entry');
+      setError(err instanceof Error ? err.message : (isBn ? 'এন্ট্রি সংরক্ষণ করা যায়নি।' : 'Failed to save entry'));
+    }
+  };
+
+  const remove = async (entry: CashbookData['entries'][number]) => {
+    setPageError('');
+    const ok = window.confirm(
+      isBn
+        ? `"${entry.title}" (৳ ${entry.amount}) এন্ট্রিটি মুছে ফেলতে চান?`
+        : `Delete cashbook entry "${entry.title}" (৳ ${entry.amount})? This cannot be undone.`,
+    );
+    if (!ok) return;
+    try {
+      await apiFetch(`/erp/accounts/cashbook/${entry.id}`, { method: 'DELETE' });
+      load();
+    } catch (err) {
+      setPageError(err instanceof Error ? err.message : (isBn ? 'এন্ট্রি মুছে ফেলা যায়নি।' : 'Failed to delete entry.'));
     }
   };
 
@@ -65,11 +110,13 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
           </p>
         </div>
         {canManage && (
-          <button type="button" onClick={() => { setError(''); setOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <button type="button" onClick={openAdd} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
             <Plus className="h-4 w-4" /> {isBn ? 'নতুন এন্ট্রি' : 'Add Entry'}
           </button>
         )}
       </div>
+
+      {pageError && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{pageError}</div>}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border surface p-5 shadow-card">
@@ -105,7 +152,10 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
                 <td className={`px-4 py-3 text-right font-extrabold ${e.type === 'INCOME' ? 'text-brand-700' : 'text-rose-600'}`}>৳ {e.amount.toLocaleString()}</td>
                 <td className="px-4 py-3 text-right">
                   {canManage && (
-                    <button type="button" onClick={async () => { await apiFetch(`/erp/accounts/cashbook/${e.id}`, { method: 'DELETE' }); load(); }} className="rounded-lg border border-rose-200 p-1.5 text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <div className="inline-flex gap-1">
+                      <button type="button" onClick={() => openEdit(e)} className="rounded-lg border surface p-1.5 hover:border-brand-500" title={isBn ? 'এডিট' : 'Edit'}><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => remove(e)} className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30" title={isBn ? 'মুছুন' : 'Delete'}><Trash2 className="h-3.5 w-3.5" /></button>
+                    </div>
                   )}
                 </td>
               </tr>
@@ -117,7 +167,7 @@ export default function AccountsPage({ params }: { params: Promise<{ locale: str
       {open && (
         <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submit} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন ক্যাশবুক এন্ট্রি' : 'New Cashbook Entry'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{editingId ? (isBn ? 'ক্যাশবুক এন্ট্রি সম্পাদনা' : 'Edit Cashbook Entry') : (isBn ? 'নতুন ক্যাশবুক এন্ট্রি' : 'New Cashbook Entry')}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
             {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div className="grid grid-cols-2 gap-3">
               <div>

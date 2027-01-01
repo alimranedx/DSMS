@@ -337,6 +337,28 @@ export class SchoolErpService {
         `Section "${cleanName}" already exists for ${existing.classLevel.nameEn} (${existing.version.nameEn}, ${existing.shift.nameEn}).`,
       );
     }
+
+    const capacity = Number(body.capacity ?? 35);
+    if (!Number.isFinite(capacity) || capacity < 1 || capacity > 200) {
+      throw new BadRequestException('Section capacity must be between 1 and 200 students.');
+    }
+
+    const roomNumber = body.roomNumber?.trim() || null;
+    if (roomNumber) {
+      const sameShiftSections = await this.prisma.section.findMany({
+        where: { campusId: campus.id, shiftId: body.shiftId, roomNumber: { not: null } },
+        include: { classLevel: true, version: true, shift: true },
+      });
+      const roomConflict = sameShiftSections.find(
+        (s) => s.roomNumber?.trim().toLowerCase() === roomNumber.toLowerCase(),
+      );
+      if (roomConflict) {
+        throw new ConflictException(
+          `Room "${roomNumber}" is already assigned to ${roomConflict.classLevel.nameEn} - ${roomConflict.name} (${roomConflict.version.nameEn}) during ${roomConflict.shift.nameEn}. Choose a different room or shift.`,
+        );
+      }
+    }
+
     return this.prisma.section.create({
       data: {
         campusId: campus.id,
@@ -344,11 +366,138 @@ export class SchoolErpService {
         shiftId: body.shiftId,
         classLevelId: body.classLevelId,
         name: cleanName,
-        capacity: Number(body.capacity ?? 35),
-        roomNumber: body.roomNumber?.trim() || null,
+        capacity,
+        roomNumber,
       },
       include: { version: true, shift: true, classLevel: true },
     });
+  }
+
+  async updateSection(
+    id: string,
+    body: {
+      versionId: string;
+      shiftId: string;
+      classLevelId: string;
+      name: string;
+      capacity?: number;
+      roomNumber?: string | null;
+    },
+  ) {
+    const current = await this.prisma.section.findUnique({ where: { id } });
+    if (!current) throw new NotFoundException('Section not found');
+
+    const cleanName = body.name.trim();
+    const dupName = await this.prisma.section.findFirst({
+      where: {
+        id: { not: id },
+        campusId: current.campusId,
+        versionId: body.versionId,
+        shiftId: body.shiftId,
+        classLevelId: body.classLevelId,
+        name: cleanName,
+      },
+      include: { version: true, shift: true, classLevel: true },
+    });
+    if (dupName) {
+      throw new ConflictException(
+        `Section "${cleanName}" already exists for ${dupName.classLevel.nameEn} (${dupName.version.nameEn}, ${dupName.shift.nameEn}).`,
+      );
+    }
+
+    const capacity = Number(body.capacity ?? current.capacity);
+    if (!Number.isFinite(capacity) || capacity < 1 || capacity > 200) {
+      throw new BadRequestException('Section capacity must be between 1 and 200 students.');
+    }
+    const activeEnrolled = await this.prisma.studentEnrollment.count({
+      where: { sectionId: id, status: 'ACTIVE', student: { deletedAt: null } },
+    });
+    if (capacity < activeEnrolled) {
+      throw new ConflictException(
+        `Cannot reduce capacity to ${capacity}: ${activeEnrolled} active student(s) are currently enrolled in this section.`,
+      );
+    }
+
+    const roomNumber = body.roomNumber?.trim() || null;
+    if (roomNumber) {
+      const sameShiftSections = await this.prisma.section.findMany({
+        where: {
+          id: { not: id },
+          campusId: current.campusId,
+          shiftId: body.shiftId,
+          roomNumber: { not: null },
+        },
+        include: { classLevel: true, version: true, shift: true },
+      });
+      const roomConflict = sameShiftSections.find(
+        (s) => s.roomNumber?.trim().toLowerCase() === roomNumber.toLowerCase(),
+      );
+      if (roomConflict) {
+        throw new ConflictException(
+          `Room "${roomNumber}" is already assigned to ${roomConflict.classLevel.nameEn} - ${roomConflict.name} (${roomConflict.version.nameEn}) during ${roomConflict.shift.nameEn}. Choose a different room or shift.`,
+        );
+      }
+    }
+
+    return this.prisma.section.update({
+      where: { id },
+      data: {
+        versionId: body.versionId,
+        shiftId: body.shiftId,
+        classLevelId: body.classLevelId,
+        name: cleanName,
+        capacity,
+        roomNumber,
+      },
+      include: { version: true, shift: true, classLevel: true },
+    });
+  }
+
+  async deleteSection(id: string, actorUserId: string) {
+    const section = await this.prisma.section.findUnique({
+      where: { id },
+      include: {
+        classLevel: { select: { nameEn: true } },
+        _count: {
+          select: {
+            enrollments: true,
+            attendanceRecords: true,
+            homeworkItems: true,
+            examMarks: true,
+            routineSlots: true,
+            kgRubricEntries: true,
+            teacherAssignments: true,
+          },
+        },
+      },
+    });
+    if (!section) throw new NotFoundException('Section not found');
+
+    const reasons: string[] = [];
+    const c = section._count;
+    if (c.enrollments > 0) reasons.push(`${c.enrollments} enrollment(s)`);
+    if (c.attendanceRecords > 0) reasons.push(`${c.attendanceRecords} attendance record(s)`);
+    if (c.homeworkItems > 0) reasons.push(`${c.homeworkItems} homework item(s)`);
+    if (c.examMarks > 0) reasons.push(`${c.examMarks} exam mark(s)`);
+    if (c.routineSlots > 0) reasons.push(`${c.routineSlots} routine slot(s)`);
+    if (c.kgRubricEntries > 0) reasons.push(`${c.kgRubricEntries} rubric entry(ies)`);
+    if (c.teacherAssignments > 0) reasons.push(`${c.teacherAssignments} teacher assignment(s)`);
+
+    if (reasons.length > 0) {
+      throw new ConflictException(
+        `Cannot delete section "${section.classLevel.nameEn} - ${section.name}" because it is linked to: ${reasons.join(', ')}.`,
+      );
+    }
+
+    await this.prisma.section.delete({ where: { id } });
+    await this.audit.log({
+      actorUserId,
+      action: 'SECTION_DELETED',
+      targetType: 'Section',
+      targetId: id,
+      beforeJson: { name: section.name, roomNumber: section.roomNumber },
+    });
+    return { ok: true, deletedId: id };
   }
 
   async createSubject(body: {
@@ -359,19 +508,123 @@ export class SchoolErpService {
     religion?: string | null;
   }) {
     const code = body.code.trim().toUpperCase();
-    const existing = await this.prisma.subject.findUnique({ where: { code } });
-    if (existing) {
-      throw new ConflictException(`Subject code "${code}" already exists (${existing.nameEn}).`);
-    }
+    const nameEn = body.nameEn.trim();
+    const nameBn = body.nameBn.trim();
+    await this.assertValidAndUniqueSubject({ code, nameEn, nameBn });
     return this.prisma.subject.create({
       data: {
         code,
-        nameEn: body.nameEn.trim(),
-        nameBn: body.nameBn.trim(),
+        nameEn,
+        nameBn,
         isOptional: Boolean(body.isOptional),
         religion: body.religion?.trim() || null,
       },
     });
+  }
+
+  async updateSubject(
+    id: string,
+    body: {
+      code: string;
+      nameEn: string;
+      nameBn: string;
+      isOptional?: boolean;
+      religion?: string | null;
+    },
+  ) {
+    const current = await this.prisma.subject.findUnique({ where: { id } });
+    if (!current) throw new NotFoundException('Subject not found');
+    const code = body.code.trim().toUpperCase();
+    const nameEn = body.nameEn.trim();
+    const nameBn = body.nameBn.trim();
+    await this.assertValidAndUniqueSubject({ code, nameEn, nameBn, excludeId: id });
+    return this.prisma.subject.update({
+      where: { id },
+      data: {
+        code,
+        nameEn,
+        nameBn,
+        isOptional: Boolean(body.isOptional ?? current.isOptional),
+        religion: body.religion?.trim() || null,
+      },
+    });
+  }
+
+  async deleteSubject(id: string, actorUserId: string) {
+    const subject = await this.prisma.subject.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: {
+            examMarks: true,
+            homeworkItems: true,
+            routineSlots: true,
+            classSubjects: true,
+            teacherAssignments: true,
+          },
+        },
+      },
+    });
+    if (!subject) throw new NotFoundException('Subject not found');
+
+    const reasons: string[] = [];
+    const c = subject._count;
+    if (c.examMarks > 0) reasons.push(`${c.examMarks} exam mark(s)`);
+    if (c.homeworkItems > 0) reasons.push(`${c.homeworkItems} homework item(s)`);
+    if (c.routineSlots > 0) reasons.push(`${c.routineSlots} routine slot(s)`);
+    if (c.classSubjects > 0) reasons.push(`${c.classSubjects} class mapping(s)`);
+    if (c.teacherAssignments > 0) reasons.push(`${c.teacherAssignments} teacher assignment(s)`);
+
+    if (reasons.length > 0) {
+      throw new ConflictException(
+        `Cannot delete subject "${subject.nameEn} (${subject.code})" because it is linked to: ${reasons.join(', ')}.`,
+      );
+    }
+
+    await this.prisma.subject.delete({ where: { id } });
+    await this.audit.log({
+      actorUserId,
+      action: 'SUBJECT_DELETED',
+      targetType: 'Subject',
+      targetId: id,
+      beforeJson: { code: subject.code, nameEn: subject.nameEn },
+    });
+    return { ok: true, deletedId: id };
+  }
+
+  private async assertValidAndUniqueSubject(input: {
+    code: string;
+    nameEn: string;
+    nameBn: string;
+    excludeId?: string;
+  }) {
+    if (!/^[A-Z0-9_-]{2,20}$/.test(input.code)) {
+      throw new BadRequestException(
+        'Subject code must be 2–20 characters using only letters, numbers, "_" or "-" (no spaces).',
+      );
+    }
+    const all = await this.prisma.subject.findMany({
+      where: input.excludeId ? { id: { not: input.excludeId } } : undefined,
+      select: { id: true, code: true, nameEn: true, nameBn: true },
+    });
+    const dupCode = all.find((s) => s.code.toUpperCase() === input.code);
+    if (dupCode) {
+      throw new ConflictException(
+        `Subject code "${input.code}" already exists (${dupCode.nameEn}).`,
+      );
+    }
+    const dupEn = all.find((s) => s.nameEn.trim().toLowerCase() === input.nameEn.toLowerCase());
+    if (dupEn) {
+      throw new ConflictException(
+        `Subject "${input.nameEn}" already exists (code: ${dupEn.code}).`,
+      );
+    }
+    const dupBn = all.find((s) => s.nameBn.trim() === input.nameBn);
+    if (dupBn) {
+      throw new ConflictException(
+        `Subject "${input.nameBn}" already exists (code: ${dupBn.code}).`,
+      );
+    }
   }
 
   // ============================================================
@@ -466,9 +719,53 @@ export class SchoolErpService {
     const { campus, year } = await this.getCampusAndYear();
     const section = await this.prisma.section.findUnique({
       where: { id: body.sectionId },
-      include: { version: true },
+      include: { version: true, classLevel: true },
     });
     if (!section) throw new NotFoundException('Selected section not found');
+
+    // Guard: Date of birth cannot be in the future
+    const dob = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
+    if (Number.isNaN(dob.getTime()) || dob > new Date()) {
+      throw new BadRequestException('Student Date of Birth cannot be in the future.');
+    }
+
+    // Guard: Section capacity limit
+    const activeCount = await this.prisma.studentEnrollment.count({
+      where: { sectionId: section.id, academicYearId: year.id, status: 'ACTIVE', student: { deletedAt: null } },
+    });
+    if (activeCount >= section.capacity) {
+      throw new ConflictException(
+        `Section "${section.classLevel.nameEn} - ${section.name}" is full (${activeCount}/${section.capacity} students). Increase capacity or choose another section.`,
+      );
+    }
+
+    // Guard: Duplicate roll number in same section & academic year
+    if (body.rollNumber !== undefined && body.rollNumber !== null) {
+      const roll = Number(body.rollNumber);
+      const rollTaken = await this.prisma.studentEnrollment.findFirst({
+        where: { sectionId: section.id, academicYearId: year.id, rollNumber: roll, status: 'ACTIVE', student: { deletedAt: null } },
+        include: { student: { select: { nameEn: true } } },
+      });
+      if (rollTaken) {
+        throw new ConflictException(
+          `Roll number ${roll} is already assigned to ${rollTaken.student.nameEn} in ${section.classLevel.nameEn} - ${section.name}.`,
+        );
+      }
+    }
+
+    // Guard: Duplicate 17-digit BRN across students
+    const brnClean = body.brn?.trim() || null;
+    if (brnClean) {
+      const dupBrn = await this.prisma.student.findFirst({
+        where: { brn: brnClean, deletedAt: null },
+        select: { studentCode: true, nameEn: true },
+      });
+      if (dupBrn) {
+        throw new ConflictException(
+          `Birth Registration Number (BRN) is already registered to ${dupBrn.nameEn} (${dupBrn.studentCode}).`,
+        );
+      }
+    }
 
     const verShort = section.version.code === 'ENGLISH' ? 'EV' : 'BV';
     const studentCode = await this.generateUniqueStudentCode(year.year, verShort);
@@ -558,6 +855,7 @@ export class SchoolErpService {
   }
 
   async updateStudent(
+    user: RequestUser,
     id: string,
     body: {
       nameEn?: string;
@@ -570,10 +868,32 @@ export class SchoolErpService {
       presentAddress?: string | null;
       medicalNotes?: string | null;
     },
-    actorUserId: string,
   ) {
+    await this.scope.assertStudentAccess(user, id);
     const existing = await this.prisma.student.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Student not found');
+
+    if (body.dateOfBirth) {
+      const dob = new Date(`${body.dateOfBirth}T00:00:00.000Z`);
+      if (Number.isNaN(dob.getTime()) || dob > new Date()) {
+        throw new BadRequestException('Student Date of Birth cannot be in the future.');
+      }
+    }
+
+    if (body.brn !== undefined) {
+      const brnClean = body.brn?.trim() || null;
+      if (brnClean) {
+        const dupBrn = await this.prisma.student.findFirst({
+          where: { id: { not: id }, brn: brnClean, deletedAt: null },
+          select: { studentCode: true, nameEn: true },
+        });
+        if (dupBrn) {
+          throw new ConflictException(
+            `Birth Registration Number (BRN) is already registered to ${dupBrn.nameEn} (${dupBrn.studentCode}).`,
+          );
+        }
+      }
+    }
 
     const updated = await this.prisma.student.update({
       where: { id },
@@ -591,7 +911,7 @@ export class SchoolErpService {
     });
 
     await this.audit.log({
-      actorUserId,
+      actorUserId: user.userId,
       action: 'STUDENT_UPDATED',
       targetType: 'Student',
       targetId: id,
@@ -602,6 +922,8 @@ export class SchoolErpService {
   }
 
   async deleteStudent(id: string, actorUserId: string) {
+    const existing = await this.prisma.student.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) throw new NotFoundException('Student not found.');
     await this.prisma.student.update({
       where: { id },
       data: { deletedAt: new Date(), isActive: false },
@@ -625,25 +947,35 @@ export class SchoolErpService {
   }
 
   async createPickup(
+    user: RequestUser,
     studentId: string,
     body: { fullName: string; relation: string; phone: string; nid?: string },
-    actorUserId: string,
   ) {
+    await this.scope.assertStudentAccess(user, studentId);
     const student = await this.prisma.student.findUnique({ where: { id: studentId } });
     if (!student) throw new NotFoundException('Student not found');
+    const phone = body.phone.trim();
+    const dupPickup = await this.prisma.authorizedPickup.findFirst({
+      where: { studentId, phone, isActive: true },
+    });
+    if (dupPickup) {
+      throw new ConflictException(
+        `Pickup person "${dupPickup.fullName}" with phone ${phone} is already authorized for this student.`,
+      );
+    }
     const qrToken = `AIS-PK-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const row = await this.prisma.authorizedPickup.create({
       data: {
         studentId,
         fullName: body.fullName.trim(),
         relation: body.relation.trim(),
-        phone: body.phone.trim(),
+        phone,
         nid: body.nid?.trim() || null,
         qrToken,
       },
     });
     await this.audit.log({
-      actorUserId,
+      actorUserId: user.userId,
       action: 'PICKUP_PERSON_ADDED',
       targetType: 'AuthorizedPickup',
       targetId: row.id,
@@ -652,13 +984,16 @@ export class SchoolErpService {
     return row;
   }
 
-  async deletePickup(pickupId: string, actorUserId: string) {
+  async deletePickup(user: RequestUser, pickupId: string) {
+    const pickup = await this.prisma.authorizedPickup.findUnique({ where: { id: pickupId } });
+    if (!pickup) throw new NotFoundException('Pickup authorization not found');
+    await this.scope.assertStudentAccess(user, pickup.studentId);
     await this.prisma.authorizedPickup.update({
       where: { id: pickupId },
       data: { isActive: false },
     });
     await this.audit.log({
-      actorUserId,
+      actorUserId: user.userId,
       action: 'PICKUP_PERSON_REVOKED',
       targetType: 'AuthorizedPickup',
       targetId: pickupId,
@@ -837,6 +1172,37 @@ export class SchoolErpService {
     });
   }
 
+  async updateHomework(
+    user: RequestUser,
+    id: string,
+    body: {
+      sectionId: string;
+      subjectId?: string | null;
+      titleEn: string;
+      titleBn: string;
+      bodyEn: string;
+      bodyBn: string;
+      dueDate?: string | null;
+    },
+  ) {
+    const existing = await this.prisma.homework.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Homework not found.');
+    await this.scope.assertSectionAccess(user, existing.sectionId);
+    await this.scope.assertSectionAccess(user, body.sectionId);
+    return this.prisma.homework.update({
+      where: { id },
+      data: {
+        sectionId: body.sectionId,
+        subjectId: body.subjectId || null,
+        titleEn: body.titleEn.trim(),
+        titleBn: body.titleBn.trim(),
+        bodyEn: body.bodyEn.trim(),
+        bodyBn: body.bodyBn.trim(),
+        dueDate: body.dueDate ? new Date(`${body.dueDate}T00:00:00.000Z`) : null,
+      },
+    });
+  }
+
   async deleteHomework(user: RequestUser, id: string) {
     const hw = await this.prisma.homework.findUnique({ where: { id } });
     if (!hw) throw new NotFoundException('Homework not found');
@@ -893,7 +1259,38 @@ export class SchoolErpService {
     });
   }
 
+  async updateNotice(
+    id: string,
+    body: {
+      titleEn: string;
+      titleBn: string;
+      bodyEn: string;
+      bodyBn: string;
+      audience: 'PUBLIC' | 'ALL_PORTAL' | 'STAFF';
+      isPinned?: boolean;
+      isPublished?: boolean;
+    },
+  ) {
+    const existing = await this.prisma.notice.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Notice not found.');
+    return this.prisma.notice.update({
+      where: { id },
+      data: {
+        titleEn: body.titleEn.trim(),
+        titleBn: body.titleBn.trim(),
+        bodyEn: body.bodyEn.trim(),
+        bodyBn: body.bodyBn.trim(),
+        audience: body.audience,
+        isPinned: Boolean(body.isPinned),
+        isPublished: body.isPublished ?? existing.isPublished,
+        publishedAt: (body.isPublished ?? existing.isPublished) ? (existing.publishedAt ?? new Date()) : null,
+      },
+    });
+  }
+
   async deleteNotice(id: string) {
+    const existing = await this.prisma.notice.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Notice not found.');
     await this.prisma.notice.delete({ where: { id } });
     return { ok: true };
   }
@@ -988,6 +1385,14 @@ export class SchoolErpService {
     actorUserId: string,
   ) {
     const { campus } = await this.getCampusAndYear();
+    const amountDue = Number(body.amountDue);
+    const discount = Number(body.discount ?? 0);
+    if (amountDue <= 0) throw new BadRequestException('Invoice amount must be greater than zero.');
+    if (discount < 0 || discount >= amountDue) {
+      throw new BadRequestException(
+        `Discount (৳${discount}) cannot be negative or greater than/equal to amount due (৳${amountDue}).`,
+      );
+    }
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: { sectionId: body.sectionId, status: 'ACTIVE', student: { deletedAt: null } },
       select: { studentId: true },
@@ -1220,7 +1625,38 @@ export class SchoolErpService {
     return { ...row, amount: Number(row.amount) };
   }
 
+  async updateCashbookEntry(
+    id: string,
+    body: {
+      type: CashbookType;
+      category: string;
+      title: string;
+      amount: number;
+      method: PaymentMethod;
+      entryDate: string;
+      note?: string | null;
+    },
+  ) {
+    const existing = await this.prisma.cashbookEntry.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Cashbook entry not found.');
+    const row = await this.prisma.cashbookEntry.update({
+      where: { id },
+      data: {
+        type: body.type,
+        category: body.category.trim(),
+        title: body.title.trim(),
+        amount: body.amount,
+        method: body.method,
+        entryDate: new Date(`${body.entryDate}T00:00:00.000Z`),
+        note: body.note?.trim() || null,
+      },
+    });
+    return { ...row, amount: Number(row.amount) };
+  }
+
   async deleteCashbookEntry(id: string) {
+    const existing = await this.prisma.cashbookEntry.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Cashbook entry not found.');
     await this.prisma.cashbookEntry.delete({ where: { id } });
     return { ok: true };
   }
@@ -1244,13 +1680,53 @@ export class SchoolErpService {
     startDate?: string | null;
   }) {
     const { campus, year } = await this.getCampusAndYear();
+    const termCode = body.termCode.trim().toUpperCase();
+    const dupExam = await this.prisma.exam.findFirst({
+      where: { campusId: campus.id, academicYearId: year.id, termCode },
+    });
+    if (dupExam) {
+      throw new ConflictException(
+        `An exam for term "${termCode}" already exists in ${year.name} (${dupExam.nameEn}).`,
+      );
+    }
     return this.prisma.exam.create({
       data: {
         campusId: campus.id,
         academicYearId: year.id,
         nameEn: body.nameEn.trim(),
         nameBn: body.nameBn.trim(),
-        termCode: body.termCode.trim().toUpperCase(),
+        termCode,
+        startDate: body.startDate ? new Date(`${body.startDate}T00:00:00.000Z`) : null,
+      },
+    });
+  }
+
+  async updateExam(
+    id: string,
+    body: { nameEn: string; nameBn: string; termCode: string; startDate?: string | null },
+  ) {
+    const existing = await this.prisma.exam.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Exam not found.');
+    const termCode = body.termCode.trim().toUpperCase();
+    const dupExam = await this.prisma.exam.findFirst({
+      where: {
+        campusId: existing.campusId,
+        academicYearId: existing.academicYearId,
+        termCode,
+        id: { not: id },
+      },
+    });
+    if (dupExam) {
+      throw new ConflictException(
+        `An exam for term "${termCode}" already exists in this academic year (${dupExam.nameEn}).`,
+      );
+    }
+    return this.prisma.exam.update({
+      where: { id },
+      data: {
+        nameEn: body.nameEn.trim(),
+        nameBn: body.nameBn.trim(),
+        termCode,
         startDate: body.startDate ? new Date(`${body.startDate}T00:00:00.000Z`) : null,
       },
     });
@@ -1325,7 +1801,31 @@ export class SchoolErpService {
     },
   ) {
     await this.scope.assertSectionAccess(user, body.sectionId);
+    const exam = await this.prisma.exam.findUnique({ where: { id: body.examId } });
+    if (!exam) throw new NotFoundException('Exam not found');
+    const canEditPublished =
+      user.activeRoleCode === 'SUPER_ADMIN' ||
+      user.effectivePermissions.includes('exams.marks.edit_after_publish');
+    if (exam.isPublished && !canEditPublished) {
+      throw new ForbiddenException(
+        'Cannot modify marks on an already published exam. Ask Admin/Principal to unpublish or grant Edit After Publish permission.',
+      );
+    }
     const fullMarks = Number(body.fullMarks ?? 100);
+    if (fullMarks <= 0) throw new BadRequestException('Full marks must be greater than zero.');
+    for (const it of body.items) {
+      const w = Number(it.writtenMarks);
+      const o = Number(it.oralMarks);
+      const c = Number(it.ctMarks);
+      if (w < 0 || o < 0 || c < 0) {
+        throw new BadRequestException('Marks cannot be negative.');
+      }
+      if (w + o + c > fullMarks) {
+        throw new BadRequestException(
+          `Total marks (${w + o + c}) cannot exceed full marks (${fullMarks}).`,
+        );
+      }
+    }
     await this.prisma.$transaction(
       body.items.map((it) => {
         const total = Number(it.writtenMarks) + Number(it.oralMarks) + Number(it.ctMarks);

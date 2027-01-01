@@ -74,6 +74,15 @@ export class Batch2Controller {
     return this.service.createHoliday(body);
   }
 
+  @Patch('holidays/:id')
+  @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
+  updateHoliday(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createHolidaySchema)) body: any,
+  ) {
+    return this.service.updateHoliday(id, body);
+  }
+
   @Delete('holidays/:id')
   @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
   deleteHoliday(@Param('id') id: string) {
@@ -91,6 +100,15 @@ export class Batch2Controller {
   @RequirePermission(PERMISSIONS.ACADEMIC_ROUTINE_MANAGE)
   createRoutineSlot(@Body(new ZodValidationPipe(createRoutineSlotSchema)) body: any) {
     return this.service.createRoutineSlot(body);
+  }
+
+  @Patch('routine/:id')
+  @RequirePermission(PERMISSIONS.ACADEMIC_ROUTINE_MANAGE)
+  updateRoutineSlot(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createRoutineSlotSchema)) body: any,
+  ) {
+    return this.service.updateRoutineSlot(id, body);
   }
 
   @Delete('routine/:id')

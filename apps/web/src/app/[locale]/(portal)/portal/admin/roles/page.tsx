@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, use } from 'react';
-import { Check, Loader2, Lock, Save, Shield } from 'lucide-react';
+import { Check, Loader2, Lock, Plus, Save, Shield, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -36,6 +36,10 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [error, setError] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createErr, setCreateErr] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [roleForm, setRoleForm] = useState({ code: '', nameEn: '', nameBn: '', description: '', defaultDashboard: '/portal/admin/academics' });
 
   const canManage = hasPermission(PERMISSIONS.RBAC_ROLE_MANAGE);
 
@@ -106,6 +110,29 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
     }
   };
 
+  const handleCreateRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateErr('');
+    setCreating(true);
+    try {
+      const created = await apiFetch<RoleRow>('/rbac/roles', {
+        method: 'POST',
+        body: JSON.stringify({ ...roleForm, permissionCodes: [] }),
+      });
+      const fullCreated: RoleRow = { ...created, _count: created._count ?? { userRoles: 0 } };
+      setRoles((prev) => [...prev, fullCreated]);
+      setSelectedRoleId(fullCreated.id);
+      setChecked(new Set());
+      setCreateOpen(false);
+      setRoleForm({ code: '', nameEn: '', nameBn: '', description: '', defaultDashboard: '/portal/admin/academics' });
+      setSavedNotice(false);
+    } catch (err) {
+      setCreateErr(err instanceof Error ? err.message : (isBn ? 'রোল তৈরি করা যায়নি।' : 'Failed to create role'));
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -121,23 +148,35 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
           </p>
         </div>
 
-        {isEditable && selectedRole && (
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            {isBn ? 'পরিবর্তন সেভ করুন' : 'Save Permissions'}
-          </button>
-        )}
-        {isSuperAdminRole && (
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-            <Lock className="h-3.5 w-3.5" />
-            {isBn ? 'লকড (সর্বোচ্চ ক্ষমতা)' : 'Locked · Full Access'}
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => { setCreateErr(''); setCreateOpen(true); }}
+              className="inline-flex items-center gap-1.5 rounded-xl border surface px-4 py-2.5 text-xs font-bold hover:border-brand-500 transition"
+            >
+              <Plus className="h-4 w-4 text-brand-600" />
+              {isBn ? 'নতুন কাস্টম রোল' : 'Create Role'}
+            </button>
+          )}
+          {isEditable && selectedRole && (
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {isBn ? 'পরিবর্তন সেভ করুন' : 'Save Permissions'}
+            </button>
+          )}
+          {isSuperAdminRole && (
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <Lock className="h-3.5 w-3.5" />
+              {isBn ? 'লকড (সর্বোচ্চ ক্ষমতা)' : 'Locked · Full Access'}
+            </span>
+          )}
+        </div>
       </div>
 
       {isSuperAdminRole && (
@@ -230,6 +269,41 @@ export default function RolesMatrixPage({ params }: { params: Promise<{ locale: 
           ))}
         </div>
       </div>
+      {createOpen && (
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <form onSubmit={handleCreateRole} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold">{isBn ? 'নতুন কাস্টম রোল তৈরি করুন' : 'Create Custom Role'}</h2>
+              <button type="button" onClick={() => setCreateOpen(false)}><X className="h-5 w-5" /></button>
+            </div>
+            {createErr && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{createErr}</div>}
+            <div>
+              <label className="mb-1 block text-xs font-bold">{isBn ? 'রোল কোড (বড় হাতের অক্ষর) *' : 'Role Code (UPPER_SNAKE) *'}</label>
+              <input required placeholder="e.g. LIBRARIAN" value={roleForm.code} onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value.toUpperCase() })} className="w-full rounded-xl border surface px-3 py-2 font-mono text-sm uppercase placeholder:font-sans placeholder:normal-case" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold">{isBn ? 'রোলের নাম (ইংরেজি) *' : 'Role Name (English) *'}</label>
+              <input required placeholder="e.g. Librarian" value={roleForm.nameEn} onChange={(e) => setRoleForm({ ...roleForm, nameEn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold">{isBn ? 'রোলের নাম (বাংলা) *' : 'Role Name (বাংলা) *'}</label>
+              <input required placeholder="যেমন: লাইব্রেরিয়ান" value={roleForm.nameBn} onChange={(e) => setRoleForm({ ...roleForm, nameBn: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold">{isBn ? 'ডিফল্ট ড্যাশবোর্ড রুট' : 'Default Dashboard Route'}</label>
+              <input required placeholder="/portal/admin/academics" value={roleForm.defaultDashboard} onChange={(e) => setRoleForm({ ...roleForm, defaultDashboard: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 font-mono text-xs" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold">{isBn ? 'সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)' : 'Description (optional)'}</label>
+              <input placeholder="e.g. Manages school library books & notices" value={roleForm.description} onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" disabled={creating} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+              {creating && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isBn ? 'রোল তৈরি করুন' : 'Create Role'}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -503,6 +503,9 @@ async function main() {
     });
   };
 
+  // ============================================================
+  // 1. Dashboards (role-specific top-level items)
+  // ============================================================
   await upsertMenu({
     code: 'DASH_ADMIN',
     labelEn: 'Executive Dashboard',
@@ -553,12 +556,58 @@ async function main() {
     requiredPermission: PERMISSIONS.DASHBOARD_TEACHER_VIEW,
   });
 
+  // Note: Parent module groups use requiredPermission: null so buildMenuTree
+  // automatically displays a module iff the user can access >= 1 child inside it.
+
+  // ============================================================
+  // 2. Admissions Module
+  // ============================================================
+  const grpAdmissions = await upsertMenu({
+    code: 'GRP_ADMISSIONS',
+    labelEn: 'Admissions',
+    labelBn: 'ভর্তি ব্যবস্থাপনা',
+    icon: 'UserPlus',
+    sortOrder: 10,
+  });
+  await upsertMenu({
+    code: 'CMS_ADMISSIONS',
+    parentId: grpAdmissions.id,
+    labelEn: 'Admissions & Fees CMS',
+    labelBn: 'ভর্তি ও ফি পরিচালনা',
+    route: '/portal/admin/admissions',
+    icon: 'ClipboardList',
+    sortOrder: 11,
+    requiredPermission: PERMISSIONS.CMS_ADMISSION_VIEW,
+  });
+  await upsertMenu({
+    code: 'B2_INQUIRIES',
+    parentId: grpAdmissions.id,
+    labelEn: 'Admission Inquiries CRM',
+    labelBn: 'ভর্তি আবেদন CRM',
+    route: '/portal/admin/inquiries',
+    icon: 'UserCheck',
+    sortOrder: 12,
+    requiredPermission: PERMISSIONS.CMS_INQUIRY_MANAGE,
+  });
+
+  // ============================================================
+  // 3. Students Module
+  // ============================================================
   const grpStudents = await upsertMenu({
     code: 'GRP_STUDENTS',
-    labelEn: 'Students & Safety',
-    labelBn: 'শিক্ষার্থী ও নিরাপত্তা',
+    labelEn: 'Students',
+    labelBn: 'শিক্ষার্থী ব্যবস্থাপনা',
     icon: 'GraduationCap',
-    sortOrder: 10,
+    sortOrder: 20,
+  });
+  await upsertMenu({
+    code: 'ERP_STUDENTS',
+    parentId: grpStudents.id,
+    labelEn: 'Student Directory & Admit',
+    labelBn: 'শিক্ষার্থী ও ভর্তি',
+    route: '/portal/admin/students',
+    icon: 'Users',
+    sortOrder: 21,
     requiredPermission: PERMISSIONS.STUDENTS_PROFILE_VIEW,
   });
   await upsertMenu({
@@ -568,29 +617,277 @@ async function main() {
     labelBn: 'অভিভাবক ভেরিফিকেশন কিউ',
     route: '/portal/admin/parent-requests',
     icon: 'UserCheck',
-    sortOrder: 11,
+    sortOrder: 22,
     requiredPermission: PERMISSIONS.PARENTS_LINK_REQUEST_VIEW,
   });
+  await upsertMenu({
+    code: 'B2_DOCS',
+    parentId: grpStudents.id,
+    labelEn: 'ID / Admit / TC Print',
+    labelBn: 'আইডি / অ্যাডমিট / টিসি',
+    route: '/portal/admin/documents',
+    icon: 'ClipboardList',
+    sortOrder: 23,
+    requiredPermission: PERMISSIONS.STUDENTS_PROFILE_VIEW,
+  });
+  await upsertMenu({
+    code: 'B2_PROMOTION',
+    parentId: grpStudents.id,
+    labelEn: 'Annual Promotion',
+    labelBn: 'বার্ষিক প্রমোশন',
+    route: '/portal/admin/promotion',
+    icon: 'GraduationCap',
+    sortOrder: 24,
+    requiredPermission: PERMISSIONS.EXAMS_PROMOTION_RUN,
+  });
 
-  const grpSecurity = await upsertMenu({
-    code: 'GRP_SECURITY',
-    labelEn: 'RBAC & Security',
-    labelBn: 'রোল ও নিরাপত্তা',
-    icon: 'Lock',
-    sortOrder: 90,
-    requiredPermission: PERMISSIONS.RBAC_ROLE_VIEW,
+  // ============================================================
+  // 4. Academics Module
+  // ============================================================
+  const grpAcademics = await upsertMenu({
+    code: 'GRP_ACADEMICS',
+    labelEn: 'Academics',
+    labelBn: 'একাডেমিক কার্যক্রম',
+    icon: 'BookOpen',
+    sortOrder: 30,
+  });
+  await upsertMenu({
+    code: 'ERP_ACADEMICS',
+    parentId: grpAcademics.id,
+    labelEn: 'Classes, Sections & Subjects',
+    labelBn: 'শ্রেণি, সেকশন ও বিষয়',
+    route: '/portal/admin/academics',
+    icon: 'BookOpen',
+    sortOrder: 31,
+    requiredPermission: PERMISSIONS.ACADEMIC_STRUCTURE_VIEW,
+  });
+  await upsertMenu({
+    code: 'B2_ROUTINE',
+    parentId: grpAcademics.id,
+    labelEn: 'Class Routine',
+    labelBn: 'ক্লাস রুটিন',
+    route: '/portal/routine',
+    icon: 'CalendarCheck',
+    sortOrder: 32,
+    requiredPermission: PERMISSIONS.ACADEMIC_ROUTINE_VIEW,
+  });
+  await upsertMenu({
+    code: 'ERP_ATTENDANCE',
+    parentId: grpAcademics.id,
+    labelEn: 'Daily Attendance',
+    labelBn: 'দৈনিক হাজিরা',
+    route: '/portal/attendance',
+    icon: 'CalendarCheck',
+    sortOrder: 33,
+    requiredPermission: PERMISSIONS.ATTENDANCE_STUDENT_MARK,
+  });
+  await upsertMenu({
+    code: 'ERP_DIARY',
+    parentId: grpAcademics.id,
+    labelEn: 'Digital Diary / Homework',
+    labelBn: 'ডিজিটাল ডায়েরি',
+    route: '/portal/diary',
+    icon: 'NotebookPen',
+    sortOrder: 34,
+    requiredPermission: PERMISSIONS.DIARY_HOMEWORK_VIEW,
+  });
+
+  // ============================================================
+  // 5. Examinations & Results Module
+  // ============================================================
+  const grpExams = await upsertMenu({
+    code: 'GRP_EXAMS',
+    labelEn: 'Examinations & Results',
+    labelBn: 'পরীক্ষা ও ফলাফল',
+    icon: 'Award',
+    sortOrder: 40,
+  });
+  await upsertMenu({
+    code: 'ERP_EXAMS',
+    parentId: grpExams.id,
+    labelEn: 'Exams & GPA Results',
+    labelBn: 'পরীক্ষা ও রেজাল্ট',
+    route: '/portal/exams',
+    icon: 'Award',
+    sortOrder: 41,
+    requiredPermission: PERMISSIONS.EXAMS_SETUP_VIEW,
+  });
+  await upsertMenu({
+    code: 'B2_RUBRICS',
+    parentId: grpExams.id,
+    labelEn: 'Play–KG Rubrics',
+    labelBn: 'প্লে–কেজি রুব্রিক',
+    route: '/portal/exams/rubrics',
+    icon: 'Sparkles',
+    sortOrder: 42,
+    requiredPermission: PERMISSIONS.EXAMS_SETUP_VIEW,
+  });
+
+  // ============================================================
+  // 6. Finance & Accounts Module
+  // ============================================================
+  const grpFinance = await upsertMenu({
+    code: 'GRP_FINANCE',
+    labelEn: 'Finance & Accounts',
+    labelBn: 'হিসাব ও ফি',
+    icon: 'Wallet',
+    sortOrder: 50,
+  });
+  await upsertMenu({
+    code: 'ERP_FEES',
+    parentId: grpFinance.id,
+    labelEn: 'Fees & Receipts',
+    labelBn: 'ফি ও মানি রসিদ',
+    route: '/portal/fees',
+    icon: 'Wallet',
+    sortOrder: 51,
+    requiredPermission: PERMISSIONS.FEES_INVOICE_VIEW,
+  });
+  await upsertMenu({
+    code: 'ERP_ACCOUNTS',
+    parentId: grpFinance.id,
+    labelEn: 'Accounts Cashbook',
+    labelBn: 'আয়-ব্যয় ক্যাশবুক',
+    route: '/portal/accounts',
+    icon: 'Landmark',
+    sortOrder: 52,
+    requiredPermission: PERMISSIONS.ACCOUNTS_LEDGER_VIEW,
+  });
+
+  // ============================================================
+  // 7. Communication & Calendar Module
+  // ============================================================
+  const grpComms = await upsertMenu({
+    code: 'GRP_COMMS',
+    labelEn: 'Notices & Calendar',
+    labelBn: 'নোটিশ ও ক্যালেন্ডার',
+    icon: 'Bell',
+    sortOrder: 60,
+  });
+  await upsertMenu({
+    code: 'ERP_NOTICES',
+    parentId: grpComms.id,
+    labelEn: 'Notice Board CMS',
+    labelBn: 'নোটিশ বোর্ড',
+    route: '/portal/notices',
+    icon: 'Bell',
+    sortOrder: 61,
+    requiredPermission: PERMISSIONS.COMMS_NOTICE_MANAGE,
+  });
+  await upsertMenu({
+    code: 'B2_HOLIDAYS',
+    parentId: grpComms.id,
+    labelEn: 'Holiday Calendar',
+    labelBn: 'ছুটির ক্যালেন্ডার',
+    route: '/portal/calendar',
+    icon: 'CalendarCheck',
+    sortOrder: 62,
+    requiredPermission: PERMISSIONS.COMMS_NOTICE_VIEW,
+  });
+
+  // ============================================================
+  // 8. HR & Payroll Module
+  // ============================================================
+  const grpHr = await upsertMenu({
+    code: 'GRP_HR',
+    labelEn: 'HR & Payroll',
+    labelBn: 'মানবসম্পদ ও বেতন',
+    icon: 'UserCog',
+    sortOrder: 70,
+  });
+  await upsertMenu({
+    code: 'ERP_HR',
+    parentId: grpHr.id,
+    labelEn: 'Staff & HR Directory',
+    labelBn: 'শিক্ষক ও স্টাফ',
+    route: '/portal/hr',
+    icon: 'UserCog',
+    sortOrder: 71,
+    requiredPermission: PERMISSIONS.HR_STAFF_VIEW,
+  });
+  await upsertMenu({
+    code: 'B2_PAYROLL',
+    parentId: grpHr.id,
+    labelEn: 'Leave & Payroll',
+    labelBn: 'ছুটি ও বেতন (ঈদ বোনাস)',
+    route: '/portal/hr/payroll',
+    icon: 'Wallet',
+    sortOrder: 72,
+    requiredPermission: PERMISSIONS.HR_PAYROLL_PREPARE,
+  });
+
+  // ============================================================
+  // 9. Users Module (WHO has an account)
+  // ============================================================
+  const grpUsers = await upsertMenu({
+    code: 'GRP_USERS',
+    labelEn: 'Users',
+    labelBn: 'ইউজার ব্যবস্থাপনা',
+    icon: 'Users',
+    sortOrder: 75,
+  });
+  await upsertMenu({
+    code: 'SUB_USERS',
+    parentId: grpUsers.id,
+    labelEn: 'All Users',
+    labelBn: 'সকল ইউজার',
+    route: '/portal/admin/users',
+    icon: 'Users',
+    sortOrder: 76,
+    requiredPermission: PERMISSIONS.RBAC_USER_MANAGE,
+  });
+
+  // ============================================================
+  // 10. Access Control (RBAC) Module (WHAT they can access)
+  // ============================================================
+  const grpRbac = await upsertMenu({
+    code: 'GRP_RBAC',
+    labelEn: 'Access Control (RBAC)',
+    labelBn: 'রোল ও পারমিশন',
+    icon: 'KeyRound',
+    sortOrder: 80,
+  });
+  await upsertMenu({
+    code: 'SUB_ROLE_ASSIGN',
+    parentId: grpRbac.id,
+    labelEn: 'Users & Role Assignment',
+    labelBn: 'ইউজার ও রোল অ্যাসাইনমেন্ট',
+    route: '/portal/admin/role-assignments',
+    icon: 'UserCheck',
+    sortOrder: 81,
+    requiredPermission: PERMISSIONS.RBAC_USER_MANAGE,
   });
   await upsertMenu({
     code: 'SUB_ROLES',
-    parentId: grpSecurity.id,
+    parentId: grpRbac.id,
     labelEn: 'Roles & Permissions',
     labelBn: 'রোল ও পারমিশন ম্যাট্রিক্স',
     route: '/portal/admin/roles',
     icon: 'KeyRound',
-    sortOrder: 91,
+    sortOrder: 82,
     requiredPermission: PERMISSIONS.RBAC_ROLE_VIEW,
   });
 
+  // ============================================================
+  // 11. Security Module (Gate Verification + Audit Logs)
+  // ============================================================
+  const grpSecurity = await upsertMenu({
+    code: 'GRP_SECURITY',
+    labelEn: 'Security',
+    labelBn: 'নিরাপত্তা ও অডিট',
+    icon: 'ShieldCheck',
+    sortOrder: 90,
+  });
+  await upsertMenu({
+    code: 'GATE_VERIFY',
+    parentId: grpSecurity.id,
+    labelEn: 'Gate Pickup Verify',
+    labelBn: 'গেট পিকআপ যাচাই',
+    route: '/portal/gate',
+    icon: 'ShieldCheck',
+    sortOrder: 91,
+    requiredPermission: PERMISSIONS.STUDENTS_PICKUP_VERIFY,
+  });
   await upsertMenu({
     code: 'SUB_AUDIT_LOGS',
     parentId: grpSecurity.id,
@@ -600,187 +897,6 @@ async function main() {
     icon: 'ClipboardList',
     sortOrder: 92,
     requiredPermission: PERMISSIONS.AUDIT_LOG_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'GATE_VERIFY',
-    labelEn: 'Gate Pickup Verify',
-    labelBn: 'গেট পিকআপ যাচাই',
-    route: '/portal/gate',
-    icon: 'ShieldCheck',
-    sortOrder: 55,
-    requiredPermission: PERMISSIONS.STUDENTS_PICKUP_VERIFY,
-  });
-
-  await upsertMenu({
-    code: 'B2_INQUIRIES',
-    labelEn: 'Admission Inquiries CRM',
-    labelBn: 'ভর্তি আবেদন CRM',
-    route: '/portal/admin/inquiries',
-    icon: 'UserCheck',
-    sortOrder: 16,
-    requiredPermission: PERMISSIONS.CMS_INQUIRY_MANAGE,
-  });
-
-  await upsertMenu({
-    code: 'B2_ROUTINE',
-    labelEn: 'Class Routine',
-    labelBn: 'ক্লাস রুটিন',
-    route: '/portal/routine',
-    icon: 'CalendarCheck',
-    sortOrder: 18,
-    requiredPermission: PERMISSIONS.ACADEMIC_ROUTINE_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'B2_HOLIDAYS',
-    labelEn: 'Holiday Calendar',
-    labelBn: 'ছুটির ক্যালেন্ডার',
-    route: '/portal/calendar',
-    icon: 'CalendarCheck',
-    sortOrder: 19,
-    requiredPermission: PERMISSIONS.COMMS_NOTICE_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'B2_RUBRICS',
-    labelEn: 'Play–KG Rubrics',
-    labelBn: 'প্লে–কেজি রুব্রিক',
-    route: '/portal/exams/rubrics',
-    icon: 'Sparkles',
-    sortOrder: 32,
-    requiredPermission: PERMISSIONS.EXAMS_SETUP_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'B2_PROMOTION',
-    labelEn: 'Annual Promotion',
-    labelBn: 'বার্ষিক প্রমোশন',
-    route: '/portal/admin/promotion',
-    icon: 'GraduationCap',
-    sortOrder: 34,
-    requiredPermission: PERMISSIONS.EXAMS_PROMOTION_RUN,
-  });
-
-  await upsertMenu({
-    code: 'B2_PAYROLL',
-    labelEn: 'Leave & Payroll',
-    labelBn: 'ছুটি ও বেতন (ঈদ বোনাস)',
-    route: '/portal/hr/payroll',
-    icon: 'Wallet',
-    sortOrder: 62,
-    requiredPermission: PERMISSIONS.HR_PAYROLL_PREPARE,
-  });
-
-  await upsertMenu({
-    code: 'B2_DOCS',
-    labelEn: 'ID / Admit / TC Print',
-    labelBn: 'আইডি / অ্যাডমিট / টিসি',
-    route: '/portal/admin/documents',
-    icon: 'ClipboardList',
-    sortOrder: 36,
-    requiredPermission: PERMISSIONS.STUDENTS_PROFILE_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'CMS_ADMISSIONS',
-    labelEn: 'Admissions & Fees CMS',
-    labelBn: 'ভর্তি ও ফি পরিচালনা',
-    route: '/portal/admin/admissions',
-    icon: 'ClipboardList',
-    sortOrder: 15,
-    requiredPermission: PERMISSIONS.CMS_ADMISSION_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'ERP_ACADEMICS',
-    labelEn: 'Academics Setup',
-    labelBn: 'একাডেমিক সেটআপ',
-    route: '/portal/admin/academics',
-    icon: 'BookOpen',
-    sortOrder: 6,
-    requiredPermission: PERMISSIONS.ACADEMIC_STRUCTURE_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'ERP_STUDENTS',
-    parentId: grpStudents.id,
-    labelEn: 'Student Directory & Admit',
-    labelBn: 'শিক্ষার্থী ও ভর্তি',
-    route: '/portal/admin/students',
-    icon: 'Users',
-    sortOrder: 10,
-    requiredPermission: PERMISSIONS.STUDENTS_PROFILE_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'ERP_ATTENDANCE',
-    labelEn: 'Daily Attendance',
-    labelBn: 'দৈনিক হাজিরা',
-    route: '/portal/attendance',
-    icon: 'CalendarCheck',
-    sortOrder: 20,
-    requiredPermission: PERMISSIONS.ATTENDANCE_STUDENT_MARK,
-  });
-
-  await upsertMenu({
-    code: 'ERP_DIARY',
-    labelEn: 'Digital Diary / Homework',
-    labelBn: 'ডিজিটাল ডায়েরি',
-    route: '/portal/diary',
-    icon: 'NotebookPen',
-    sortOrder: 25,
-    requiredPermission: PERMISSIONS.DIARY_HOMEWORK_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'ERP_EXAMS',
-    labelEn: 'Exams & GPA Results',
-    labelBn: 'পরীক্ষা ও রেজাল্ট',
-    route: '/portal/exams',
-    icon: 'Award',
-    sortOrder: 30,
-    requiredPermission: PERMISSIONS.EXAMS_SETUP_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'ERP_FEES',
-    labelEn: 'Fees & Receipts',
-    labelBn: 'ফি ও মানি রসিদ',
-    route: '/portal/fees',
-    icon: 'Wallet',
-    sortOrder: 40,
-    requiredPermission: PERMISSIONS.FEES_INVOICE_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'ERP_ACCOUNTS',
-    labelEn: 'Accounts Cashbook',
-    labelBn: 'আয়-ব্যয় ক্যাশবুক',
-    route: '/portal/accounts',
-    icon: 'Landmark',
-    sortOrder: 45,
-    requiredPermission: PERMISSIONS.ACCOUNTS_LEDGER_VIEW,
-  });
-
-  await upsertMenu({
-    code: 'ERP_NOTICES',
-    labelEn: 'Notice Board CMS',
-    labelBn: 'নোটিশ বোর্ড',
-    route: '/portal/notices',
-    icon: 'Bell',
-    sortOrder: 50,
-    requiredPermission: PERMISSIONS.COMMS_NOTICE_MANAGE,
-  });
-
-  await upsertMenu({
-    code: 'ERP_HR',
-    labelEn: 'Staff & HR Directory',
-    labelBn: 'শিক্ষক ও স্টাফ',
-    route: '/portal/hr',
-    icon: 'UserCog',
-    sortOrder: 60,
-    requiredPermission: PERMISSIONS.HR_STAFF_VIEW,
   });
 
   // 9. Demo Accounts (LOCAL DEV ONLY)

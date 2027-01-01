@@ -102,7 +102,7 @@ export default async function PublicNoticeDetailPage({
             {notice.publishedAt
               ? new Date(notice.publishedAt).toLocaleDateString(
                   isBn ? 'bn-BD' : 'en-GB',
-                  { year: 'numeric', month: 'long', day: 'numeric' },
+                  { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Dhaka' },
                 )
               : isBn
                 ? 'প্রকাশিত'
@@ -152,7 +152,7 @@ export default async function PublicNoticeDetailPage({
                   {o.publishedAt
                     ? new Date(o.publishedAt).toLocaleDateString(
                         isBn ? 'bn-BD' : 'en-GB',
-                        { year: 'numeric', month: 'short', day: 'numeric' },
+                        { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Dhaka' },
                       )
                     : ''}
                 </div>

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { GUARDIAN_RELATIONS, STUDENT_PORTAL_MODULES } from './constants';
+import { GUARDIAN_RELATIONS, SCOPE_TYPES, STUDENT_PORTAL_MODULES } from './constants';
 
 /** Bangladesh mobile number format: 01[3-9]XXXXXXXX (11 digits) */
 export const bdPhoneSchema = z
@@ -464,6 +464,94 @@ export const createPayrollSchema = z.object({
 export const payPayrollSchema = z.object({
   method: z.enum(['CASH', 'BKASH', 'NAGAD', 'ROCKET', 'BANK']),
 });
+
+// ============================================================
+// USER MANAGEMENT & RBAC ASSIGNMENT SCHEMAS
+// ============================================================
+
+export const adminCreateUserSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Full name is required').max(150),
+    accountType: z.enum(['STAFF', 'PARENT', 'STUDENT']).default('STAFF'),
+    email: optionalEmail,
+    phone: optionalPhone,
+    password: z.string().min(6, 'Password must be at least 6 characters'),
+    preferredLocale: z.enum(['en', 'bn']).default('en'),
+    roleCodes: z.array(z.string().trim().min(2)).min(1, 'Select at least one role'),
+    defaultRoleCode: z.string().trim().min(2).optional(),
+    isActive: z.boolean().default(true),
+  })
+  .refine((d) => Boolean(d.email || d.phone), {
+    message: 'Provide either an email address or a Bangladesh mobile number',
+    path: ['phone'],
+  });
+
+export const adminUpdateUserSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Full name is required').max(150),
+    accountType: z.enum(['STAFF', 'PARENT', 'STUDENT']),
+    email: optionalEmail,
+    phone: optionalPhone,
+    preferredLocale: z.enum(['en', 'bn']).default('en'),
+  })
+  .refine((d) => Boolean(d.email || d.phone), {
+    message: 'Provide either an email address or a Bangladesh mobile number',
+    path: ['phone'],
+  });
+
+export const adminUpdateUserStatusSchema = z.object({
+  isActive: z.boolean(),
+});
+
+export const adminResetPasswordSchema = z.object({
+  newPassword: z.string().min(6, 'New password must be at least 6 characters').max(100),
+});
+
+export const adminUpdateUserRolesSchema = z.object({
+  roleCodes: z.array(z.string().trim().min(2)).min(1, 'User must have at least one active role'),
+  defaultRoleCode: z.string().trim().min(2),
+});
+
+const SCOPE_TYPE_VALUES = Object.values(SCOPE_TYPES) as [
+  'ALL',
+  'CAMPUS',
+  'VERSION',
+  'SHIFT',
+  'ASSIGNED_SECTIONS',
+  'ASSIGNED_SUBJECTS',
+  'LINKED_CHILDREN',
+  'SELF',
+];
+
+export const adminUpdateUserScopesSchema = z.object({
+  roleId: z.string().trim().min(5),
+  scopes: z.array(
+    z.object({
+      scopeType: z.enum(SCOPE_TYPE_VALUES),
+      scopeRefId: z.string().trim().max(100).optional().nullable(),
+    }),
+  ),
+});
+
+export const adminUpdateUserOverridesSchema = z.object({
+  overrides: z.array(
+    z.object({
+      permissionCode: z.string().trim().min(2),
+      effect: z.enum(['ALLOW', 'DENY']),
+      reason: z.string().trim().min(2, 'Provide a short reason').max(255),
+      expiresAt: z.string().optional().nullable(),
+    }),
+  ),
+});
+
+export type AdminCreateUserInput = z.infer<typeof adminCreateUserSchema>;
+export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;
+export type AdminUpdateUserStatusInput = z.infer<typeof adminUpdateUserStatusSchema>;
+export type AdminResetPasswordInput = z.infer<typeof adminResetPasswordSchema>;
+export type AdminUpdateUserRolesInput = z.infer<typeof adminUpdateUserRolesSchema>;
+export type AdminUpdateUserScopesInput = z.infer<typeof adminUpdateUserScopesSchema>;
+export type AdminUpdateUserOverridesInput = z.infer<typeof adminUpdateUserOverridesSchema>;
+
 export type StudentPinLoginInput = z.infer<typeof studentPinLoginSchema>;
 export type RegisterUserInput = z.infer<typeof registerUserSchema>;
 export type ParentClaimRegisterInput = z.infer<typeof parentClaimRegisterSchema>;

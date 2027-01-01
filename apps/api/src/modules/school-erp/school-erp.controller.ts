@@ -61,10 +61,40 @@ export class SchoolErpController {
     return this.service.createSection(body);
   }
 
+  @Patch('sections/:id')
+  @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
+  updateSection(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createSectionSchema)) body: any,
+  ) {
+    return this.service.updateSection(id, body);
+  }
+
+  @Delete('sections/:id')
+  @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
+  deleteSection(@Param('id') id: string, @CurrentUser() user: RequestUser) {
+    return this.service.deleteSection(id, user.userId);
+  }
+
   @Post('subjects')
   @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
   createSubject(@Body(new ZodValidationPipe(createSubjectSchema)) body: any) {
     return this.service.createSubject(body);
+  }
+
+  @Patch('subjects/:id')
+  @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
+  updateSubject(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createSubjectSchema)) body: any,
+  ) {
+    return this.service.updateSubject(id, body);
+  }
+
+  @Delete('subjects/:id')
+  @RequirePermission(PERMISSIONS.ACADEMIC_STRUCTURE_MANAGE)
+  deleteSubject(@Param('id') id: string, @CurrentUser() user: RequestUser) {
+    return this.service.deleteSubject(id, user.userId);
   }
 
   // Students & Authorized Pickup
@@ -95,7 +125,7 @@ export class SchoolErpController {
     @Body(new ZodValidationPipe(updateStudentSchema)) body: any,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.service.updateStudent(id, body, user.userId);
+    return this.service.updateStudent(user, id, body);
   }
 
   @Delete('students/:id')
@@ -117,13 +147,13 @@ export class SchoolErpController {
     @Body(new ZodValidationPipe(createPickupSchema)) body: any,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.service.createPickup(studentId, body, user.userId);
+    return this.service.createPickup(user, studentId, body);
   }
 
   @Delete('pickups/:pickupId')
   @RequirePermission(PERMISSIONS.STUDENTS_PICKUP_MANAGE)
   deletePickup(@Param('pickupId') pickupId: string, @CurrentUser() user: RequestUser) {
-    return this.service.deletePickup(pickupId, user.userId);
+    return this.service.deletePickup(user, pickupId);
   }
 
   @Get('gate/verify/:qrToken')
@@ -177,6 +207,16 @@ export class SchoolErpController {
     return this.service.createHomework(user, body);
   }
 
+  @Patch('homework/:id')
+  @RequirePermission(PERMISSIONS.DIARY_HOMEWORK_MANAGE)
+  updateHomework(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createHomeworkSchema)) body: any,
+  ) {
+    return this.service.updateHomework(user, id, body);
+  }
+
   @Delete('homework/:id')
   @RequirePermission(PERMISSIONS.DIARY_HOMEWORK_MANAGE)
   deleteHomework(@CurrentUser() user: RequestUser, @Param('id') id: string) {
@@ -197,6 +237,15 @@ export class SchoolErpController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.service.createNotice(body, user.userId);
+  }
+
+  @Patch('notices/:id')
+  @RequirePermission(PERMISSIONS.COMMS_NOTICE_MANAGE)
+  updateNotice(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createNoticeSchema)) body: any,
+  ) {
+    return this.service.updateNotice(id, body);
   }
 
   @Delete('notices/:id')
@@ -260,6 +309,15 @@ export class SchoolErpController {
     return this.service.createCashbookEntry(body, user.userId);
   }
 
+  @Patch('accounts/cashbook/:id')
+  @RequirePermission(PERMISSIONS.ACCOUNTS_LEDGER_MANAGE)
+  updateCashbookEntry(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createCashbookEntrySchema)) body: any,
+  ) {
+    return this.service.updateCashbookEntry(id, body);
+  }
+
   @Delete('accounts/cashbook/:id')
   @RequirePermission(PERMISSIONS.ACCOUNTS_LEDGER_MANAGE)
   deleteCashbookEntry(@Param('id') id: string) {
@@ -277,6 +335,15 @@ export class SchoolErpController {
   @RequirePermission(PERMISSIONS.EXAMS_SETUP_MANAGE)
   createExam(@Body(new ZodValidationPipe(createExamSchema)) body: any) {
     return this.service.createExam(body);
+  }
+
+  @Patch('exams/:id')
+  @RequirePermission(PERMISSIONS.EXAMS_SETUP_MANAGE)
+  updateExam(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(createExamSchema)) body: any,
+  ) {
+    return this.service.updateExam(id, body);
   }
 
   @Patch('exams/:id/publish')

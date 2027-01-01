@@ -1,10 +1,24 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
+  adminCreateUserSchema,
+  adminResetPasswordSchema,
+  adminUpdateUserOverridesSchema,
+  adminUpdateUserRolesSchema,
+  adminUpdateUserSchema,
+  adminUpdateUserScopesSchema,
+  adminUpdateUserStatusSchema,
   createRoleSchema,
   PERMISSIONS,
   reviewParentLinkSchema,
   updateRolePermissionsSchema,
+  type AdminCreateUserInput,
+  type AdminResetPasswordInput,
+  type AdminUpdateUserInput,
+  type AdminUpdateUserOverridesInput,
+  type AdminUpdateUserRolesInput,
+  type AdminUpdateUserScopesInput,
+  type AdminUpdateUserStatusInput,
   type CreateRoleInput,
   type ReviewParentLinkInput,
   type UpdateRolePermissionsInput,
@@ -80,5 +94,101 @@ export class RbacController {
   @RequirePermission(PERMISSIONS.AUDIT_LOG_VIEW)
   listAuditLogs(@Query('limit') limit?: string) {
     return this.rbacService.listAuditLogs(limit ? Number(limit) : 50);
+  }
+
+  // ============================================================
+  // USER MANAGEMENT & RBAC ROLE / SCOPE / OVERRIDE ASSIGNMENT
+  // ============================================================
+
+  @Get('scope-options')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  getScopeOptions() {
+    return this.rbacService.getScopeOptions();
+  }
+
+  @Get('users')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  listUsers(
+    @Query('search') search?: string,
+    @Query('accountType') accountType?: 'STAFF' | 'PARENT' | 'STUDENT',
+    @Query('roleCode') roleCode?: string,
+    @Query('status') status?: 'active' | 'inactive',
+  ) {
+    return this.rbacService.listUsers({ search, accountType, roleCode, status });
+  }
+
+  @Get('users/:userId')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  getUserById(@Param('userId') userId: string) {
+    return this.rbacService.getUserById(userId);
+  }
+
+  @Post('users')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  createUser(
+    @Body(new ZodValidationPipe(adminCreateUserSchema)) body: AdminCreateUserInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.rbacService.createUser(body, user);
+  }
+
+  @Patch('users/:userId')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  updateUser(
+    @Param('userId') userId: string,
+    @Body(new ZodValidationPipe(adminUpdateUserSchema)) body: AdminUpdateUserInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.rbacService.updateUser(userId, body, user);
+  }
+
+  @Patch('users/:userId/status')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  updateUserStatus(
+    @Param('userId') userId: string,
+    @Body(new ZodValidationPipe(adminUpdateUserStatusSchema)) body: AdminUpdateUserStatusInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.rbacService.updateUserStatus(userId, body.isActive, user);
+  }
+
+  @Post('users/:userId/reset-password')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  resetUserPassword(
+    @Param('userId') userId: string,
+    @Body(new ZodValidationPipe(adminResetPasswordSchema)) body: AdminResetPasswordInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.rbacService.resetUserPassword(userId, body.newPassword, user);
+  }
+
+  @Put('users/:userId/roles')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  updateUserRoles(
+    @Param('userId') userId: string,
+    @Body(new ZodValidationPipe(adminUpdateUserRolesSchema)) body: AdminUpdateUserRolesInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.rbacService.updateUserRoles(userId, body, user);
+  }
+
+  @Put('users/:userId/scopes')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  updateUserScopes(
+    @Param('userId') userId: string,
+    @Body(new ZodValidationPipe(adminUpdateUserScopesSchema)) body: AdminUpdateUserScopesInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.rbacService.updateUserScopes(userId, body, user);
+  }
+
+  @Put('users/:userId/overrides')
+  @RequirePermission(PERMISSIONS.RBAC_USER_MANAGE)
+  updateUserOverrides(
+    @Param('userId') userId: string,
+    @Body(new ZodValidationPipe(adminUpdateUserOverridesSchema)) body: AdminUpdateUserOverridesInput,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.rbacService.updateUserOverrides(userId, body, user);
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   AdmissionFeeItemInput,
   AdmissionInfoSectionInput,
@@ -84,8 +84,34 @@ export class AdmissionsCmsService {
   }
 
   // --- FEE ITEMS ---
+  private async assertUniqueFeeItem(
+    campusId: string,
+    input: AdmissionFeeItemInput,
+    excludeId?: string,
+  ) {
+    const label = input.labelEn.trim().toLowerCase();
+    const rows = await this.prisma.admissionFeeItem.findMany({
+      where: {
+        campusId,
+        versionCode: input.versionCode,
+        classLevelId: input.classLevelId || null,
+        category: input.category,
+        billingCycle: input.billingCycle,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true, labelEn: true },
+    });
+    const dup = rows.find((r) => r.labelEn.trim().toLowerCase() === label);
+    if (dup) {
+      throw new ConflictException(
+        `Fee item "${input.labelEn.trim()}" already exists for this version, class, category, and billing cycle.`,
+      );
+    }
+  }
+
   async createFeeItem(input: AdmissionFeeItemInput, actorUserId: string) {
     const campusId = await this.getDefaultCampusId();
+    await this.assertUniqueFeeItem(campusId, input);
     const row = await this.prisma.admissionFeeItem.create({
       data: {
         campusId,
@@ -115,6 +141,7 @@ export class AdmissionsCmsService {
   async updateFeeItem(id: string, input: AdmissionFeeItemInput, actorUserId: string) {
     const existing = await this.prisma.admissionFeeItem.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Fee item not found');
+    await this.assertUniqueFeeItem(existing.campusId, input, id);
 
     const row = await this.prisma.admissionFeeItem.update({
       where: { id },

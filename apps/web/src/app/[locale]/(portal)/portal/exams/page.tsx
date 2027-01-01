@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Award, Check, Eye, EyeOff, Plus, Save, X } from 'lucide-react';
+import { Award, Check, Eye, EyeOff, Pencil, Plus, Save, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -11,6 +11,7 @@ interface ExamRow {
   nameEn: string;
   nameBn: string;
   termCode: string;
+  startDate?: string | null;
   isPublished: boolean;
   _count: { marks: number };
 }
@@ -47,6 +48,7 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
   const [sheet, setSheet] = useState<MarkRow[]>([]);
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
+  const [editingExamId, setEditingExamId] = useState<string | null>(null);
   const [form, setForm] = useState({ nameEn: '', nameBn: '', termCode: 'HALF_YEARLY', startDate: '' });
   const [error, setError] = useState('');
 
@@ -107,25 +109,53 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
     }
   };
 
-  const createExam = async (e: React.FormEvent) => {
+  const openCreateExam = () => {
+    setError('');
+    setEditingExamId(null);
+    setForm({ nameEn: '', nameBn: '', termCode: 'HALF_YEARLY', startDate: '' });
+    setOpen(true);
+  };
+
+  const openEditExam = (ex: ExamRow) => {
+    setError('');
+    setEditingExamId(ex.id);
+    setForm({
+      nameEn: ex.nameEn,
+      nameBn: ex.nameBn,
+      termCode: ex.termCode,
+      startDate: ex.startDate ? ex.startDate.slice(0, 10) : '',
+    });
+    setOpen(true);
+  };
+
+  const saveExam = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
-      await apiFetch('/erp/exams', { method: 'POST', body: JSON.stringify(form) });
+      await apiFetch(editingExamId ? `/erp/exams/${editingExamId}` : '/erp/exams', {
+        method: editingExamId ? 'PATCH' : 'POST',
+        body: JSON.stringify(form),
+      });
       setOpen(false);
+      setEditingExamId(null);
       setForm({ nameEn: '', nameBn: '', termCode: 'HALF_YEARLY', startDate: '' });
       loadExams();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create exam');
+      setError(err instanceof Error ? err.message : (isBn ? 'পরীক্ষা সংরক্ষণ করা যায়নি।' : 'Failed to save exam'));
     }
   };
 
   const togglePub = async (ex: ExamRow) => {
-    await apiFetch(`/erp/exams/${ex.id}/publish`, {
-      method: 'PATCH',
-      body: JSON.stringify({ isPublished: !ex.isPublished }),
-    });
-    loadExams();
+    setError('');
+    try {
+      await apiFetch(`/erp/exams/${ex.id}/publish`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isPublished: !ex.isPublished }),
+      });
+      loadExams();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update publish status');
+    }
   };
 
   return (
@@ -141,7 +171,7 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
           </p>
         </div>
         {canManage && (
-          <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <button type="button" onClick={openCreateExam} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
             <Plus className="h-4 w-4" /> {isBn ? 'নতুন পরীক্ষা' : 'Create Exam'}
           </button>
         )}
@@ -156,19 +186,34 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
                 <div className="text-sm font-extrabold">{isBn ? ex.nameBn : ex.nameEn}</div>
                 <div className="text-[11px] text-muted">{ex.termCode} · {ex._count.marks} marks</div>
               </div>
-              {canPublish && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePub(ex);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${ex.isPublished ? 'bg-brand-600 text-white' : 'surface-muted text-muted'}`}
-                >
-                  {ex.isPublished ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                  {ex.isPublished ? 'Published' : 'Draft'}
-                </button>
-              )}
+              <div className="flex items-center gap-1">
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditExam(ex);
+                    }}
+                    className="rounded-lg border surface p-1 hover:border-brand-500"
+                    title={isBn ? 'পরীক্ষা এডিট' : 'Edit exam'}
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                )}
+                {canPublish && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePub(ex);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${ex.isPublished ? 'bg-brand-600 text-white' : 'surface-muted text-muted'}`}
+                  >
+                    {ex.isPublished ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                    {ex.isPublished ? (isBn ? 'প্রকাশিত' : 'Published') : (isBn ? 'খসড়া' : 'Draft')}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         ))}
@@ -240,8 +285,8 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
 
       {open && (
         <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <form onSubmit={createExam} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'নতুন পরীক্ষা তৈরি করুন' : 'Create Exam'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+          <form onSubmit={saveExam} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{editingExamId ? (isBn ? 'পরীক্ষা সম্পাদনা করুন' : 'Edit Exam') : (isBn ? 'নতুন পরীক্ষা তৈরি করুন' : 'Create Exam')}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
             {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'পরীক্ষার নাম (ইংরেজি) *' : 'Exam Name (English) *'}</label>
@@ -254,14 +299,17 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'টার্ম *' : 'Exam Term *'}</label>
               <select value={form.termCode} onChange={(e) => setForm({ ...form, termCode: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-                <option value="TERM_1">1st Term</option><option value="HALF_YEARLY">Half-Yearly</option><option value="FINAL">Final / Annual</option>
+                <option value="TERM_1">{isBn ? 'প্রথম সাময়িক (1st Term)' : '1st Term'}</option>
+                <option value="MID_TERM">{isBn ? 'মধ্য সাময়িক (Mid-Term)' : 'Mid-Term'}</option>
+                <option value="HALF_YEARLY">{isBn ? 'অর্ধবার্ষিক (Half-Yearly)' : 'Half-Yearly'}</option>
+                <option value="FINAL">{isBn ? 'বার্ষিক পরীক্ষা (Final)' : 'Final / Annual'}</option>
               </select>
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শুরুর তারিখ' : 'Start Date'}</label>
               <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'পরীক্ষা তৈরি করুন' : 'Create Exam'}</button>
+            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{editingExamId ? (isBn ? 'পরিবর্তন সেভ করুন' : 'Save Changes') : (isBn ? 'পরীক্ষা তৈরি করুন' : 'Create Exam')}</button>
           </form>
         </div>
       )}

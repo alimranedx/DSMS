@@ -18,31 +18,63 @@ export default function PromotionWizardPage({ params }: { params: Promise<{ loca
   const [targetSectionId, setTargetSectionId] = useState('');
   const [action, setAction] = useState<'PROMOTED' | 'REPEATED'>('PROMOTED');
   const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadAll = () => {
+    Promise.all([
+      apiFetch<{ years: typeof years; sections: typeof sections }>('/erp/academics'),
+      apiFetch<typeof students>('/erp/students'),
+    ])
+      .then(([d, st]) => {
+        setYears(d.years);
+        setSections(d.sections);
+        if (d.years[0]) setTargetYearId((p) => p || d.years[0].id);
+        if (d.sections[0]) setTargetSectionId((p) => p || d.sections[0].id);
+        setStudents(st);
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : (isBn ? 'তথ্য লোড করা যায়নি।' : 'Failed to load data.')));
+  };
 
   useEffect(() => {
-    apiFetch<{ years: typeof years; sections: typeof sections }>('/erp/academics').then((d) => {
-      setYears(d.years);
-      setSections(d.sections);
-      if (d.years[0]) setTargetYearId(d.years[0].id);
-      if (d.sections[0]) setTargetSectionId(d.sections[0].id);
-    });
-    apiFetch<typeof students>('/erp/students').then(setStudents);
+    loadAll();
   }, []);
 
   const runPromotion = async () => {
-    if (selected.size === 0) return;
-    const res = await apiFetch<{ processed: number; action: string }>('/b2/students/promote-bulk', {
-      method: 'POST',
-      body: JSON.stringify({
-        targetYearId,
-        targetSectionId,
-        action,
-        studentIds: Array.from(selected),
-        startRollNumber: 1,
-      }),
-    });
-    setMsg(`${res.processed} student(s) marked ${res.action} and enrolled cleanly!`);
-    setSelected(new Set());
+    setError('');
+    setMsg('');
+    if (selected.size === 0) {
+      setError(isBn ? 'অন্তত একজন শিক্ষার্থী নির্বাচন করুন।' : 'Please select at least one student.');
+      return;
+    }
+    if (!targetYearId || !targetSectionId) {
+      setError(isBn ? 'লক্ষ্য শিক্ষাবর্ষ ও সেকশন নির্বাচন করুন।' : 'Please select target year and section.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await apiFetch<{ processed: number; action: string }>('/b2/students/promote-bulk', {
+        method: 'POST',
+        body: JSON.stringify({
+          targetYearId,
+          targetSectionId,
+          action,
+          studentIds: Array.from(selected),
+          startRollNumber: 1,
+        }),
+      });
+      setMsg(
+        isBn
+          ? `${res.processed} জন শিক্ষার্থীকে সফলভাবে ${res.action === 'PROMOTED' ? 'প্রমোট' : 'পুনরায় ভর্তি'} করা হয়েছে।`
+          : `${res.processed} student(s) marked ${res.action} and enrolled cleanly!`,
+      );
+      setSelected(new Set());
+      loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : (isBn ? 'প্রমোশন ব্যর্থ হয়েছে।' : 'Promotion failed.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -57,7 +89,8 @@ export default function PromotionWizardPage({ params }: { params: Promise<{ loca
         </p>
       </div>
 
-      {msg && <div className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-bold text-brand-800"><Check className="h-4 w-4" /> {msg}</div>}
+      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
+      {msg && <div className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-bold text-brand-800 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-200"><Check className="h-4 w-4" /> {msg}</div>}
 
       <div className="grid gap-3 rounded-2xl border surface p-5 sm:grid-cols-4 sm:items-end">
         <div>
@@ -75,11 +108,12 @@ export default function PromotionWizardPage({ params }: { params: Promise<{ loca
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'অবস্থা / অ্যাকশন' : 'Action'}</label>
           <select value={action} onChange={(e) => setAction(e.target.value as 'PROMOTED' | 'REPEATED')} className="w-full rounded-xl border surface px-3 py-2 text-xs font-bold">
-            <option value="PROMOTED">PROMOTED</option><option value="REPEATED">REPEATED</option>
+            <option value="PROMOTED">{isBn ? 'প্রমোট (পরবর্তী শ্রেণি)' : 'PROMOTED'}</option>
+            <option value="REPEATED">{isBn ? 'পুনরায় একই শ্রেণি' : 'REPEATED'}</option>
           </select>
         </div>
-        <button type="button" onClick={runPromotion} disabled={selected.size === 0} className="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">
-          Promote ({selected.size}) <ArrowRight className="h-3.5 w-3.5" />
+        <button type="button" onClick={runPromotion} disabled={selected.size === 0 || submitting} className="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">
+          {isBn ? `প্রমোট করুন (${selected.size})` : `Promote (${selected.size})`} <ArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>
 

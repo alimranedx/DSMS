@@ -34,19 +34,34 @@ export default function AttendancePage({ params }: { params: Promise<{ locale: s
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [rows, setRows] = useState<SheetRow[]>([]);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const STATUS_LABEL: Record<Status, string> = {
+    PRESENT: isBn ? 'উপস্থিত' : 'PRESENT',
+    ABSENT: isBn ? 'অনুপস্থিত' : 'ABSENT',
+    LATE: isBn ? 'দেরি' : 'LATE',
+    LEAVE: isBn ? 'ছুটি' : 'LEAVE',
+  };
 
   useEffect(() => {
-    apiFetch<{ sections: SectionOpt[] }>('/erp/academics').then((d) => {
-      setSections(d.sections);
-      if (d.sections[0]) setSectionId(d.sections[0].id);
-    });
+    apiFetch<{ sections: SectionOpt[] }>('/erp/academics')
+      .then((d) => {
+        setSections(d.sections);
+        if (d.sections[0]) setSectionId(d.sections[0].id);
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : (isBn ? 'সেকশন লোড করা যায়নি।' : 'Failed to load sections.')));
   }, []);
 
   useEffect(() => {
     if (!sectionId || !date) return;
+    setError('');
     apiFetch<SheetRow[]>(`/erp/attendance?sectionId=${sectionId}&date=${date}`)
       .then(setRows)
-      .catch(() => setRows([]));
+      .catch((err) => {
+        setRows([]);
+        setError(err instanceof Error ? err.message : (isBn ? 'হাজিরা তালিকা লোড করা যায়নি।' : 'Failed to load attendance sheet.'));
+      });
   }, [sectionId, date]);
 
   const setStatus = (studentId: string, status: Status) => {
@@ -55,16 +70,33 @@ export default function AttendancePage({ params }: { params: Promise<{ locale: s
   };
 
   const save = async () => {
-    await apiFetch('/erp/attendance/bulk', {
-      method: 'POST',
-      body: JSON.stringify({
-        sectionId,
-        date,
-        items: rows.map((r) => ({ studentId: r.studentId, status: r.status, remark: r.remark })),
-      }),
-    });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    setError('');
+    setSaved(false);
+    if (!sectionId || !date) {
+      setError(isBn ? 'সেকশন ও তারিখ নির্বাচন করুন।' : 'Please select a section and date.');
+      return;
+    }
+    if (rows.length === 0) {
+      setError(isBn ? 'এই সেকশনে কোনো সক্রিয় শিক্ষার্থী নেই।' : 'There are no active students in this section.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiFetch('/erp/attendance/bulk', {
+        method: 'POST',
+        body: JSON.stringify({
+          sectionId,
+          date,
+          items: rows.map((r) => ({ studentId: r.studentId, status: r.status, remark: r.remark })),
+        }),
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : (isBn ? 'হাজিরা সেভ করা যায়নি।' : 'Failed to save attendance.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const counts = rows.reduce(
@@ -87,7 +119,7 @@ export default function AttendancePage({ params }: { params: Promise<{ locale: s
             {isBn ? 'এক ট্যাপে উপস্থিতি, অনুপস্থিতি, দেরি বা ছুটি সংরক্ষণ করুন।' : 'Fast one-tap attendance roll call by section and date.'}
           </p>
         </div>
-        <button type="button" onClick={save} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700">
+        <button type="button" onClick={save} disabled={saving || rows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">
           <Save className="h-4 w-4" /> {isBn ? 'হাজিরা সেভ করুন' : 'Save Attendance'}
         </button>
       </div>
@@ -113,6 +145,12 @@ export default function AttendancePage({ params }: { params: Promise<{ locale: s
           <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-800 dark:bg-amber-950 dark:text-amber-300">L: {counts.LATE}</span>
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+          {error}
+        </div>
+      )}
 
       {saved && (
         <div className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-bold text-brand-800 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-300">
@@ -148,7 +186,7 @@ export default function AttendancePage({ params }: { params: Promise<{ locale: s
                       : 'border surface-muted text-muted'
                   }`}
                 >
-                  {st}
+                  {STATUS_LABEL[st]}
                 </button>
               ))}
             </div>

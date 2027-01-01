@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { CalendarCheck, Plus, Trash2, X } from 'lucide-react';
+import { CalendarCheck, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -10,12 +10,15 @@ const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU'] as const;
 
 interface SlotRow {
   id: string;
+  sectionId?: string;
+  subjectId?: string;
+  teacherUserId?: string;
   dayOfWeek: string;
   startTime: string;
   endTime: string;
   roomNumber: string | null;
-  subject: { nameEn: string; nameBn: string };
-  teacher: { fullName: string };
+  subject: { id?: string; nameEn: string; nameBn: string };
+  teacher: { id?: string; fullName: string };
 }
 
 export default function RoutinePage({ params }: { params: Promise<{ locale: string }> }) {
@@ -25,18 +28,21 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
   const { hasPermission } = useAuth();
   const canManage = hasPermission(PERMISSIONS.ACADEMIC_ROUTINE_MANAGE);
 
-  const [sections, setSections] = useState<Array<{ id: string; name: string; classLevel: { nameEn: string } }>>([]);
-  const [subjects, setSubjects] = useState<Array<{ id: string; nameEn: string }>>([]);
+  const [sections, setSections] = useState<Array<{ id: string; name: string; classLevel: { nameEn: string; nameBn?: string } }>>([]);
+  const [subjects, setSubjects] = useState<Array<{ id: string; nameEn: string; nameBn?: string }>>([]);
   const [staff, setStaff] = useState<Array<{ id: string; fullName: string }>>([]);
   const [sectionId, setSectionId] = useState('');
   const [slots, setSlots] = useState<SlotRow[]>([]);
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ subjectId: '', teacherUserId: '', dayOfWeek: 'SUN', startTime: '08:00', endTime: '08:40', roomNumber: '' });
 
   const loadSlots = (sid = sectionId) => {
     if (!sid) return;
-    apiFetch<SlotRow[]>(`/b2/routine?sectionId=${sid}`).then(setSlots).catch(() => {});
+    apiFetch<SlotRow[]>(`/b2/routine?sectionId=${sid}`)
+      .then(setSlots)
+      .catch((err) => setError(err instanceof Error ? err.message : (isBn ? 'রুটিন লোড করা যায়নি।' : 'Failed to load routine.')));
   };
 
   useEffect(() => {
@@ -47,7 +53,7 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
       setSectionId(firstSec);
       setForm((p) => ({ ...p, subjectId: p.subjectId || d.subjects[0]?.id || '' }));
       loadSlots(firstSec);
-    });
+    }).catch(() => {});
     if (canManage) {
       apiFetch<typeof staff>('/erp/staff').then((st) => {
         setStaff(st);
@@ -56,15 +62,63 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
     }
   }, [canManage]);
 
+  const openAdd = () => {
+    setError('');
+    setEditingId(null);
+    setForm((p) => ({
+      subjectId: p.subjectId || subjects[0]?.id || '',
+      teacherUserId: p.teacherUserId || staff[0]?.id || '',
+      dayOfWeek: 'SUN',
+      startTime: '08:00',
+      endTime: '08:40',
+      roomNumber: '',
+    }));
+    setOpen(true);
+  };
+
+  const openEdit = (slot: SlotRow) => {
+    setError('');
+    setEditingId(slot.id);
+    setForm({
+      subjectId: slot.subjectId || slot.subject.id || subjects[0]?.id || '',
+      teacherUserId: slot.teacherUserId || slot.teacher.id || staff[0]?.id || '',
+      dayOfWeek: slot.dayOfWeek,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      roomNumber: slot.roomNumber ?? '',
+    });
+    setOpen(true);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
-      await apiFetch('/b2/routine', { method: 'POST', body: JSON.stringify({ sectionId, ...form }) });
+      await apiFetch(editingId ? `/b2/routine/${editingId}` : '/b2/routine', {
+        method: editingId ? 'PATCH' : 'POST',
+        body: JSON.stringify({ sectionId, ...form }),
+      });
       setOpen(false);
+      setEditingId(null);
       loadSlots();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Conflict detected');
+      setError(err instanceof Error ? err.message : (isBn ? 'রুটিন কনফ্লিক্ট পাওয়া গেছে।' : 'Conflict detected'));
+    }
+  };
+
+  const remove = async (slot: SlotRow) => {
+    setError('');
+    const ok = window.confirm(
+      isBn
+        ? `${slot.dayOfWeek} (${slot.startTime}–${slot.endTime}) "${slot.subject.nameBn}" পিরিয়ডটি মুছে ফেলতে চান?`
+        : `Delete ${slot.dayOfWeek} ${slot.startTime}–${slot.endTime} "${slot.subject.nameEn}" slot?`,
+    );
+    if (!ok) return;
+    try {
+      await apiFetch(`/b2/routine/${slot.id}`, { method: 'DELETE' });
+      loadSlots();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : (isBn ? 'পিরিয়ড মুছে ফেলা যায়নি।' : 'Failed to delete slot.'));
     }
   };
 
@@ -88,8 +142,8 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
             {sections.map((s) => <option key={s.id} value={s.id}>{s.classLevel.nameEn} - {s.name}</option>)}
           </select>
           {canManage && (
-            <button type="button" onClick={() => { setError(''); setOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white">
-              <Plus className="h-4 w-4" /> Add Slot
+            <button type="button" onClick={openAdd} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white">
+              <Plus className="h-4 w-4" /> {isBn ? 'পিরিয়ড যোগ' : 'Add Slot'}
             </button>
           )}
         </div>
@@ -105,18 +159,21 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
               <div className="mb-3 border-b pb-2 text-xs font-extrabold uppercase tracking-wider text-brand-700 dark:text-brand-400 dark:border-slate-800">{day}</div>
               <div className="space-y-2">
                 {daySlots.length === 0 ? (
-                  <p className="text-[11px] text-muted">No periods</p>
+                  <p className="text-[11px] text-muted">{isBn ? 'কোনো পিরিয়ড নেই' : 'No periods'}</p>
                 ) : (
                   daySlots.map((slot) => (
                     <div key={slot.id} className="rounded-xl surface-muted p-2.5 text-xs">
                       <div className="flex items-start justify-between">
                         <span className="font-mono text-[10px] font-bold text-brand-700 dark:text-brand-300">{slot.startTime}–{slot.endTime}</span>
                         {canManage && (
-                          <button type="button" onClick={async () => { await apiFetch(`/b2/routine/${slot.id}`, { method: 'DELETE' }); loadSlots(); }} className="text-rose-500"><Trash2 className="h-3 w-3" /></button>
+                          <div className="flex gap-1">
+                            <button type="button" onClick={() => openEdit(slot)} className="text-muted hover:text-brand-600" title={isBn ? 'এডিট' : 'Edit'}><Pencil className="h-3 w-3" /></button>
+                            <button type="button" onClick={() => remove(slot)} className="text-rose-500" title={isBn ? 'মুছুন' : 'Delete'}><Trash2 className="h-3 w-3" /></button>
+                          </div>
                         )}
                       </div>
                       <div className="mt-1 font-bold">{isBn ? slot.subject.nameBn : slot.subject.nameEn}</div>
-                      <div className="text-[10px] text-muted">{slot.teacher.fullName}</div>
+                      <div className="text-[10px] text-muted">{slot.teacher.fullName}{slot.roomNumber ? ` · ${isBn ? 'রুম' : 'Rm'} ${slot.roomNumber}` : ''}</div>
                     </div>
                   ))
                 )}
@@ -129,7 +186,7 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
       {open && (
         <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submit} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
-            <div className="flex items-center justify-between"><h2 className="font-extrabold">{isBn ? 'রুটিনে পিরিয়ড যোগ করুন' : 'Add Routine Period'}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
+            <div className="flex items-center justify-between"><h2 className="font-extrabold">{editingId ? (isBn ? 'পিরিয়ড সম্পাদনা করুন' : 'Edit Routine Period') : (isBn ? 'রুটিনে পিরিয়ড যোগ করুন' : 'Add Routine Period')}</h2><button type="button" onClick={() => { setError(''); setOpen(false); }}><X className="h-5 w-5" /></button></div>
             {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বার *' : 'Day of Week *'}</label>
@@ -140,7 +197,7 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'বিষয় *' : 'Subject *'}</label>
               <select value={form.subjectId} onChange={(e) => setForm({ ...form, subjectId: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm">
-                {subjects.map((s) => <option key={s.id} value={s.id}>{isBn ? s.nameEn : s.nameEn}</option>)}
+                {subjects.map((s) => <option key={s.id} value={s.id}>{isBn ? (s.nameBn || s.nameEn) : s.nameEn}</option>)}
               </select>
             </div>
             <div>
@@ -159,6 +216,10 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
                 <input type="time" required value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
               </div>
             </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'রুম নম্বর (ঐচ্ছিক)' : 'Room Number (optional)'}</label>
+                <input placeholder="e.g. 204" value={form.roomNumber} onChange={(e) => setForm({ ...form, roomNumber: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
+              </div>
             <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'পিরিয়ড সংরক্ষণ করুন' : 'Save Slot'}</button>
           </form>
         </div>

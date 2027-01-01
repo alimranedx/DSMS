@@ -22,6 +22,7 @@ import {
   Sparkles,
   UserCheck,
   UserCog,
+  UserPlus,
   Users,
   Wallet,
   X,
@@ -48,6 +49,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Sparkles,
   GraduationCap,
   UserCheck,
+  UserPlus,
   Lock,
   KeyRound,
 };
@@ -116,25 +118,36 @@ export function PortalShell({
     );
   }
 
+  const nodeHasActiveRoute = (node: MenuTreeNode): boolean => {
+    const href = node.route ? `/${locale}${node.route}` : null;
+    if (href && pathname === href) return true;
+    return Boolean(node.children?.some((child) => nodeHasActiveRoute(child)));
+  };
+
   const renderMenuNode = (node: MenuTreeNode) => {
     const label = locale === 'bn' ? node.labelBn : node.labelEn;
     const hasChildren = node.children && node.children.length > 0;
 
     if (hasChildren) {
-      const expanded = openGroups[node.code] ?? true;
+      const hasActiveChild = nodeHasActiveRoute(node);
+      const expanded = openGroups[node.code] ?? hasActiveChild;
       return (
         <div key={node.id} className="space-y-1">
           <button
             type="button"
             onClick={() => setOpenGroups((p) => ({ ...p, [node.code]: !expanded }))}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-muted hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-950/40 dark:hover:text-brand-300 transition"
+            className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              hasActiveChild
+                ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300'
+                : 'text-muted hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-950/40 dark:hover:text-brand-300'
+            }`}
           >
-            <span className="flex items-center gap-2.5">
-              <MenuIcon name={node.icon} className="h-4 w-4" />
-              {label}
+            <span className="flex min-w-0 items-center gap-2.5">
+              <MenuIcon name={node.icon} className="h-4 w-4 shrink-0" />
+              <span className="truncate">{label}</span>
             </span>
             <ChevronDown
-              className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+              className={`h-4 w-4 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
             />
           </button>
           {expanded && (
@@ -166,8 +179,8 @@ export function PortalShell({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center justify-between border-b px-4 dark:border-slate-800">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-16 shrink-0 items-center justify-between border-b px-4 dark:border-slate-800">
         <Link href={`/${locale}`} className="flex items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
             <GraduationCap className="h-5 w-5" />
@@ -190,7 +203,7 @@ export function PortalShell({
 
       {/* Role Switcher for multi-role users */}
       {me.availableRoles.length > 1 && (
-        <div className="border-b p-3 dark:border-slate-800">
+        <div className="shrink-0 border-b p-3 dark:border-slate-800">
           <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted">
             {t.portal.switchRole}
           </label>
@@ -211,11 +224,11 @@ export function PortalShell({
         </div>
       )}
 
-      <nav className="flex-1 space-y-1.5 overflow-y-auto p-3">
+      <nav className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-3">
         {me.menuTree.map((node) => renderMenuNode(node))}
       </nav>
 
-      <div className="border-t p-3 dark:border-slate-800">
+      <div className="shrink-0 border-t p-3 dark:border-slate-800">
         <div className="mb-2 rounded-xl surface-muted p-2.5">
           <div className="truncate text-xs font-bold">{me.user.fullName}</div>
           <div className="truncate text-[11px] text-muted">
@@ -240,7 +253,9 @@ export function PortalShell({
   return (
     <div className="flex min-h-screen">
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r surface lg:block">{sidebarContent}</aside>
+      <aside className="hidden w-64 shrink-0 border-r surface lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-hidden">
+        {sidebarContent}
+      </aside>
 
       {/* Mobile drawer */}
       {sidebarOpen && (
@@ -249,7 +264,7 @@ export function PortalShell({
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] border-r surface shadow-2xl">
+          <aside className="relative z-10 h-full w-72 max-w-[85vw] overflow-hidden border-r surface shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
