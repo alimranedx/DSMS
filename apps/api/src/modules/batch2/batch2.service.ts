@@ -9,6 +9,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ScopeService } from '../rbac/scope.service';
 import { SchoolErpService } from '../school-erp/school-erp.service';
+import {
+  CACHE_TTL_7_DAYS_MS,
+  MemoryCacheService,
+} from '../../common/cache/memory-cache.service';
 import type { RequestUser } from '../../common/decorators/current-user.decorator';
 
 @Injectable()
@@ -18,16 +22,19 @@ export class Batch2Service {
     private readonly audit: AuditService,
     private readonly scope: ScopeService,
     private readonly erp: SchoolErpService,
+    private readonly cache: MemoryCacheService,
   ) {}
 
   private async getCampusAndYear() {
-    const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
-    if (!campus) throw new NotFoundException('Default campus missing');
-    const year =
-      (await this.prisma.academicYear.findFirst({ where: { campusId: campus.id, isCurrent: true } })) ??
-      (await this.prisma.academicYear.findFirst({ where: { campusId: campus.id }, orderBy: { year: 'desc' } }));
-    if (!year) throw new NotFoundException('Academic year missing');
-    return { campus, year };
+    return this.cache.getOrSet('erp:campus-year', CACHE_TTL_7_DAYS_MS, async () => {
+      const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
+      if (!campus) throw new NotFoundException('Default campus missing');
+      const year =
+        (await this.prisma.academicYear.findFirst({ where: { campusId: campus.id, isCurrent: true } })) ??
+        (await this.prisma.academicYear.findFirst({ where: { campusId: campus.id }, orderBy: { year: 'desc' } }));
+      if (!year) throw new NotFoundException('Academic year missing');
+      return { campus, year };
+    });
   }
 
   // ============================================================
@@ -693,6 +700,11 @@ export class Batch2Service {
       targetId: body.targetSectionId,
       afterJson: { count: processed, targetYearId: body.targetYearId },
     });
+
+    await Promise.all([
+      this.cache.delByPrefix('erp:academics:'),
+      this.cache.del('rbac:scope-options'),
+    ]);
 
     return { processed, action: body.action };
   }

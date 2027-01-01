@@ -10,6 +10,7 @@ import { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { PrismaService } from '../../modules/prisma/prisma.service';
 import { RbacService } from '../../modules/rbac/rbac.service';
+import { getJwtAccessSecret } from '../config/security.config';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -36,7 +37,7 @@ export class JwtAuthGuard implements CanActivate {
     let payload: { sub: string; activeRoleCode: string; pv: number };
     try {
       payload = await this.jwtService.verifyAsync(token, {
-        secret: process.env.JWT_ACCESS_SECRET || 'dev-ais-access-secret-change-in-production-32chars',
+        secret: getJwtAccessSecret(),
       });
     } catch {
       throw new UnauthorizedException('Invalid or expired access token');
@@ -56,7 +57,12 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Permissions updated. Please refresh your session.');
     }
 
-    const ctx = await this.rbacService.resolveUserAccess(user.id, payload.activeRoleCode);
+    const ctx = await this.rbacService.resolveUserAccess(
+      user.id,
+      payload.activeRoleCode,
+      false,
+      user.permissionVersion,
+    );
     (req as Request & { user?: unknown }).user = {
       userId: user.id,
       accountType: user.accountType,

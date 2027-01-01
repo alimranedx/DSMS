@@ -4,14 +4,25 @@ const buckets = new Map<string, { count: number; resetAt: number }>();
 
 /**
  * Lightweight sliding-window API rate limiter (in-memory for single-node deploys).
- * Protects auth routes more strictly against brute force.
+ * - Auth routes (/auth/login, /auth/register): 30 req/min per IP
+ * - Sensitive public endpoints (/public/admission-inquiries, /public/results/lookup): 15 req/min per IP
+ * - General API routes: 240 req/min per IP
  */
 export function rateLimitMiddleware(req: Request, res: Response, next: NextFunction) {
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  const isAuth = req.path.includes('/auth/login') || req.path.includes('/auth/register');
-  const limit = isAuth ? 30 : 240;
+  const path = req.path;
+
+  const isAuth =
+    path.includes('/auth/login') ||
+    path.includes('/auth/register');
+  const isSensitivePublic =
+    path.includes('/public/admission-inquiries') ||
+    path.includes('/public/results/lookup');
+
+  const bucketType = isAuth ? 'auth' : isSensitivePublic ? 'pub-sensitive' : 'api';
+  const limit = isAuth ? 30 : isSensitivePublic ? 15 : 240;
   const windowMs = 60 * 1000;
-  const key = `${ip}:${isAuth ? 'auth' : 'api'}`;
+  const key = `${ip}:${bucketType}`;
   const now = Date.now();
 
   let bucket = buckets.get(key);

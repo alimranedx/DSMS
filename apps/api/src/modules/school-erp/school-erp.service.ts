@@ -18,6 +18,10 @@ import { PERMISSIONS, type StudentPortalModule } from '@ais/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ScopeService } from '../rbac/scope.service';
+import {
+  CACHE_TTL_7_DAYS_MS,
+  MemoryCacheService,
+} from '../../common/cache/memory-cache.service';
 import type { RequestUser } from '../../common/decorators/current-user.decorator';
 
 /** Standard Bangladesh GPA 5.0 Grading Helper */
@@ -38,21 +42,24 @@ export class SchoolErpService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly scope: ScopeService,
+    private readonly cache: MemoryCacheService,
   ) {}
 
   private async getCampusAndYear() {
-    const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
-    if (!campus) throw new NotFoundException('Default campus missing. Run DB seed.');
-    const year =
-      (await this.prisma.academicYear.findFirst({
-        where: { campusId: campus.id, isCurrent: true },
-      })) ??
-      (await this.prisma.academicYear.findFirst({
-        where: { campusId: campus.id },
-        orderBy: { year: 'desc' },
-      }));
-    if (!year) throw new NotFoundException('Academic year missing. Run DB seed.');
-    return { campus, year };
+    return this.cache.getOrSet('erp:campus-year', CACHE_TTL_7_DAYS_MS, async () => {
+      const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
+      if (!campus) throw new NotFoundException('Default campus missing. Run DB seed.');
+      const year =
+        (await this.prisma.academicYear.findFirst({
+          where: { campusId: campus.id, isCurrent: true },
+        })) ??
+        (await this.prisma.academicYear.findFirst({
+          where: { campusId: campus.id },
+          orderBy: { year: 'desc' },
+        }));
+      if (!year) throw new NotFoundException('Academic year missing. Run DB seed.');
+      return { campus, year };
+    });
   }
 
   // ============================================================
@@ -655,34 +662,50 @@ export class SchoolErpService {
   // ============================================================
   // ACADEMICS
   // ============================================================
+  private async invalidateAcademicsCache() {
+    await Promise.all([
+      this.cache.delByPrefix('erp:academics:'),
+      this.cache.del('rbac:scope-options'),
+    ]);
+  }
+
   async getAcademics(user?: RequestUser) {
     const { campus } = await this.getCampusAndYear();
     const allowedSectionIds = user ? await this.scope.getAllowedSectionIds(user) : null;
 
-    const [years, versions, shifts, classes, sections, subjects] = await Promise.all([
-      this.prisma.academicYear.findMany({
-        where: { campusId: campus.id },
-        orderBy: { year: 'desc' },
-      }),
-      this.prisma.academicVersion.findMany({ orderBy: { code: 'asc' } }),
-      this.prisma.shift.findMany({ orderBy: { startTime: 'asc' } }),
-      this.prisma.classLevel.findMany({ orderBy: { sortOrder: 'asc' } }),
-      this.prisma.section.findMany({
-        where: {
-          campusId: campus.id,
-          ...(allowedSectionIds !== null ? { id: { in: allowedSectionIds } } : {}),
-        },
-        include: {
-          version: true,
-          shift: true,
-          classLevel: true,
-          _count: { select: { enrollments: true } },
-        },
-        orderBy: [{ classLevel: { sortOrder: 'asc' } }, { name: 'asc' }],
-      }),
-      this.prisma.subject.findMany({ orderBy: { code: 'asc' } }),
-    ]);
-    return { years, versions, shifts, classes, sections, subjects };
+    const loadAcademics = async (sectionFilter: string[] | null) => {
+      const [years, versions, shifts, classes, sections, subjects] = await Promise.all([
+        this.prisma.academicYear.findMany({
+          where: { campusId: campus.id },
+          orderBy: { year: 'desc' },
+        }),
+        this.prisma.academicVersion.findMany({ orderBy: { code: 'asc' } }),
+        this.prisma.shift.findMany({ orderBy: { startTime: 'asc' } }),
+        this.prisma.classLevel.findMany({ orderBy: { sortOrder: 'asc' } }),
+        this.prisma.section.findMany({
+          where: {
+            campusId: campus.id,
+            ...(sectionFilter !== null ? { id: { in: sectionFilter } } : {}),
+          },
+          include: {
+            version: true,
+            shift: true,
+            classLevel: true,
+            _count: { select: { enrollments: true } },
+          },
+          orderBy: [{ classLevel: { sortOrder: 'asc' } }, { name: 'asc' }],
+        }),
+        this.prisma.subject.findMany({ orderBy: { code: 'asc' } }),
+      ]);
+      return { years, versions, shifts, classes, sections, subjects };
+    };
+
+    if (allowedSectionIds === null) {
+      return this.cache.getOrSet(`erp:academics:${campus.id}`, CACHE_TTL_7_DAYS_MS, () =>
+        loadAcademics(null),
+      );
+    }
+    return loadAcademics(allowedSectionIds);
   }
 
   async createSection(body: {
@@ -732,7 +755,7 @@ export class SchoolErpService {
       }
     }
 
-    return this.prisma.section.create({
+    const created = await this.prisma.section.create({
       data: {
         campusId: campus.id,
         versionId: body.versionId,
@@ -744,6 +767,8 @@ export class SchoolErpService {
       },
       include: { version: true, shift: true, classLevel: true },
     });
+    await this.invalidateAcademicsCache();
+    return created;
   }
 
   async updateSection(
@@ -812,7 +837,7 @@ export class SchoolErpService {
       }
     }
 
-    return this.prisma.section.update({
+    const updated = await this.prisma.section.update({
       where: { id },
       data: {
         versionId: body.versionId,
@@ -824,6 +849,8 @@ export class SchoolErpService {
       },
       include: { version: true, shift: true, classLevel: true },
     });
+    await this.invalidateAcademicsCache();
+    return updated;
   }
 
   async deleteSection(id: string, actorUserId: string) {
@@ -870,6 +897,7 @@ export class SchoolErpService {
       targetId: id,
       beforeJson: { name: section.name, roomNumber: section.roomNumber },
     });
+    await this.invalidateAcademicsCache();
     return { ok: true, deletedId: id };
   }
 
@@ -884,7 +912,7 @@ export class SchoolErpService {
     const nameEn = body.nameEn.trim();
     const nameBn = body.nameBn.trim();
     await this.assertValidAndUniqueSubject({ code, nameEn, nameBn });
-    return this.prisma.subject.create({
+    const created = await this.prisma.subject.create({
       data: {
         code,
         nameEn,
@@ -893,6 +921,8 @@ export class SchoolErpService {
         religion: body.religion?.trim() || null,
       },
     });
+    await this.invalidateAcademicsCache();
+    return created;
   }
 
   async updateSubject(
@@ -911,7 +941,7 @@ export class SchoolErpService {
     const nameEn = body.nameEn.trim();
     const nameBn = body.nameBn.trim();
     await this.assertValidAndUniqueSubject({ code, nameEn, nameBn, excludeId: id });
-    return this.prisma.subject.update({
+    const updated = await this.prisma.subject.update({
       where: { id },
       data: {
         code,
@@ -921,6 +951,8 @@ export class SchoolErpService {
         religion: body.religion?.trim() || null,
       },
     });
+    await this.invalidateAcademicsCache();
+    return updated;
   }
 
   async deleteSubject(id: string, actorUserId: string) {
@@ -962,6 +994,7 @@ export class SchoolErpService {
       targetId: id,
       beforeJson: { code: subject.code, nameEn: subject.nameEn },
     });
+    await this.invalidateAcademicsCache();
     return { ok: true, deletedId: id };
   }
 
@@ -1223,6 +1256,7 @@ export class SchoolErpService {
       targetId: created.id,
       afterJson: { studentCode, nameEn: created.nameEn, sectionId: section.id },
     });
+    await this.invalidateAcademicsCache();
 
     return { student: created, claimCode: plainClaimCode };
   }
@@ -1307,6 +1341,7 @@ export class SchoolErpService {
       targetType: 'Student',
       targetId: id,
     });
+    await this.invalidateAcademicsCache();
     return { ok: true };
   }
 

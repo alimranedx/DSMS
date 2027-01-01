@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -14,6 +14,7 @@ import {
   KeyRound,
   Landmark,
   LayoutDashboard,
+  Loader2,
   Lock,
   LogOut,
   Menu,
@@ -70,9 +71,22 @@ export function PortalShell({
   const { me, loading, logout, switchRole } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname() || '';
   const router = useRouter();
   const t = getMessages(locale);
+
+  // Clear route transition indicator as soon as the new page arrives
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  // Safety timeout if navigation is cancelled or returns same path
+  useEffect(() => {
+    if (!pendingHref) return;
+    const timer = setTimeout(() => setPendingHref(null), 10000);
+    return () => clearTimeout(timer);
+  }, [pendingHref]);
 
   if (loading) {
     return (
@@ -162,19 +176,31 @@ export function PortalShell({
 
     const href = node.route ? `/${locale}${node.route}` : `/${locale}/portal`;
     const active = pathname === href;
+    const isPending = pendingHref === href && !active;
     return (
       <Link
         key={node.id}
         href={href}
-        onClick={() => setSidebarOpen(false)}
-        className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+        onClick={() => {
+          setSidebarOpen(false);
+          if (!active) setPendingHref(href);
+        }}
+        className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
           active
             ? 'bg-brand-600 text-white shadow-sm'
-            : 'text-muted hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-950/40 dark:hover:text-brand-300'
+            : isPending
+              ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300'
+              : 'text-muted hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-950/40 dark:hover:text-brand-300'
         }`}
       >
-        <MenuIcon name={node.icon} className="h-4 w-4" />
-        <span>{label}</span>
+        <span className="flex min-w-0 items-center gap-2.5">
+          {isPending ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand-600 dark:text-brand-400" />
+          ) : (
+            <MenuIcon name={node.icon} className="h-4 w-4 shrink-0" />
+          )}
+          <span className="truncate">{label}</span>
+        </span>
       </Link>
     );
   };
@@ -274,6 +300,12 @@ export function PortalShell({
       {/* Main content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-stone-200/90 bg-white/95 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-[#0b1320]/95 sm:px-6">
+          {/* Instant top loading bar during page transitions */}
+          {pendingHref && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-brand-100 dark:bg-brand-950">
+              <div className="h-full w-1/2 animate-[pulse_0.8s_ease-in-out_infinite] rounded-full bg-gradient-to-r from-brand-500 via-gold-400 to-brand-600" />
+            </div>
+          )}
           <div className="flex items-center gap-3">
             <button
               type="button"

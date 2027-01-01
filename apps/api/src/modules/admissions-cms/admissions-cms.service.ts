@@ -6,52 +6,61 @@ import type {
 } from '@ais/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import {
+  CACHE_TTL_7_DAYS_MS,
+  MemoryCacheService,
+} from '../../common/cache/memory-cache.service';
 
 @Injectable()
 export class AdmissionsCmsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly cache: MemoryCacheService,
   ) {}
 
   private async getDefaultCampusId() {
-    const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
-    if (!campus) throw new NotFoundException('Default campus not found. Run DB seed first.');
-    return campus.id;
+    return this.cache.getOrSet('cms:default-campus-id', CACHE_TTL_7_DAYS_MS, async () => {
+      const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
+      if (!campus) throw new NotFoundException('Default campus not found. Run DB seed first.');
+      return campus.id;
+    });
   }
 
   async getPublicData() {
-    const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
-    if (!campus) {
-      return { campus: null, versions: [], classes: [], feeItems: [], facilities: [], infoSections: [] };
-    }
+    return this.cache.getOrSet('cms:admissions:public', CACHE_TTL_7_DAYS_MS, async () => {
+      const campus = await this.prisma.campus.findFirst({ where: { isDefault: true } });
+      if (!campus) {
+        return { campus: null, versions: [], classes: [], feeItems: [], facilities: [], infoSections: [] };
+      }
 
-    const [versions, classes, feeItems, facilities, infoSections] = await Promise.all([
-      this.prisma.academicVersion.findMany({ where: { isActive: true }, orderBy: { code: 'asc' } }),
-      this.prisma.classLevel.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }),
-      this.prisma.admissionFeeItem.findMany({
-        where: { campusId: campus.id, isActive: true },
-        include: { classLevel: { select: { id: true, code: true, nameEn: true, nameBn: true } } },
-        orderBy: [{ sortOrder: 'asc' }, { category: 'asc' }, { createdAt: 'asc' }],
-      }),
-      this.prisma.schoolFacility.findMany({
-        where: { campusId: campus.id, isActive: true },
-        orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
-      }),
-      this.prisma.admissionInfoSection.findMany({
-        where: { campusId: campus.id, isActive: true },
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      }),
-    ]);
+      const [versions, classes, feeItems, facilities, infoSections] = await Promise.all([
+        this.prisma.academicVersion.findMany({ where: { isActive: true }, orderBy: { code: 'asc' } }),
+        this.prisma.classLevel.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }),
+        this.prisma.admissionFeeItem.findMany({
+          where: { campusId: campus.id, isActive: true },
+          include: { classLevel: { select: { id: true, code: true, nameEn: true, nameBn: true } } },
+          orderBy: [{ sortOrder: 'asc' }, { category: 'asc' }, { createdAt: 'asc' }],
+        }),
+        this.prisma.schoolFacility.findMany({
+          where: { campusId: campus.id, isActive: true },
+          orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
+        }),
+        this.prisma.admissionInfoSection.findMany({
+          where: { campusId: campus.id, isActive: true },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        }),
+      ]);
 
-    return {
-      campus,
-      versions,
-      classes,
-      feeItems: feeItems.map((f) => ({ ...f, amount: Number(f.amount) })),
-      facilities,
-      infoSections,
-    };
+      return {
+        campus,
+        versions,
+        classes,
+        feeItems: feeItems.map((f) => ({ ...f, amount: Number(f.amount) })),
+        facilities,
+        infoSections,
+      };
+    });
   }
 
   async getAllForAdmin() {
@@ -135,6 +144,7 @@ export class AdmissionsCmsService {
       targetId: row.id,
       afterJson: { labelEn: row.labelEn, amount: Number(row.amount), versionCode: row.versionCode },
     });
+    this.cache.del('cms:admissions:public');
     return { ...row, amount: Number(row.amount) };
   }
 
@@ -167,6 +177,7 @@ export class AdmissionsCmsService {
       beforeJson: { labelEn: existing.labelEn, amount: Number(existing.amount) },
       afterJson: { labelEn: row.labelEn, amount: Number(row.amount) },
     });
+    this.cache.del('cms:admissions:public');
     return { ...row, amount: Number(row.amount) };
   }
 
@@ -181,6 +192,7 @@ export class AdmissionsCmsService {
       targetId: id,
       beforeJson: { labelEn: existing.labelEn, amount: Number(existing.amount) },
     });
+    this.cache.del('cms:admissions:public');
     return { ok: true };
   }
 
@@ -197,6 +209,7 @@ export class AdmissionsCmsService {
       targetId: row.id,
       afterJson: { titleEn: row.titleEn, category: row.category },
     });
+    this.cache.del('cms:admissions:public');
     return row;
   }
 
@@ -212,6 +225,7 @@ export class AdmissionsCmsService {
       beforeJson: { titleEn: existing.titleEn },
       afterJson: { titleEn: row.titleEn },
     });
+    this.cache.del('cms:admissions:public');
     return row;
   }
 
@@ -226,6 +240,7 @@ export class AdmissionsCmsService {
       targetId: id,
       beforeJson: { titleEn: existing.titleEn },
     });
+    this.cache.del('cms:admissions:public');
     return { ok: true };
   }
 
@@ -242,6 +257,7 @@ export class AdmissionsCmsService {
       targetId: row.id,
       afterJson: { titleEn: row.titleEn, sectionType: row.sectionType },
     });
+    this.cache.del('cms:admissions:public');
     return row;
   }
 
@@ -257,6 +273,7 @@ export class AdmissionsCmsService {
       beforeJson: { titleEn: existing.titleEn },
       afterJson: { titleEn: row.titleEn },
     });
+    this.cache.del('cms:admissions:public');
     return row;
   }
 
@@ -271,6 +288,7 @@ export class AdmissionsCmsService {
       targetId: id,
       beforeJson: { titleEn: existing.titleEn },
     });
+    this.cache.del('cms:admissions:public');
     return { ok: true };
   }
 }

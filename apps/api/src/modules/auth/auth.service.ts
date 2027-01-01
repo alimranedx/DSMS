@@ -20,6 +20,7 @@ import type {
   StudentPortalModule,
 } from '@ais/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { getJwtAccessSecret } from '../../common/config/security.config';
 import { RbacService } from '../rbac/rbac.service';
 import { AuditService } from '../audit/audit.service';
 
@@ -383,7 +384,10 @@ export class AuthService {
     return this.issueSession(userId, 'STUDENT', ipAddress, userAgent);
   }
 
-  async refresh(rawRefreshToken: string, ipAddress?: string, userAgent?: string) {
+  async refresh(rawRefreshToken: string | undefined, ipAddress?: string, userAgent?: string) {
+    if (!rawRefreshToken || typeof rawRefreshToken !== 'string' || rawRefreshToken.trim().length < 20) {
+      throw new UnauthorizedException('Refresh token is missing or invalid');
+    }
     const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
     const existing = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
     if (!existing || existing.revokedAt || existing.expiresAt < new Date()) {
@@ -505,7 +509,7 @@ export class AuthService {
         pv: me.user.permissionVersion,
       },
       {
-        secret: process.env.JWT_ACCESS_SECRET || 'dev-ais-access-secret-change-in-production-32chars',
+        secret: getJwtAccessSecret(),
         expiresIn: (process.env.JWT_ACCESS_EXPIRES_IN || '15m') as any,
       },
     );

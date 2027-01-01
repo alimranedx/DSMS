@@ -418,6 +418,7 @@ model User {
   reviewedLeaves      StaffLeaveRequest[]      @relation("LeaveReviewer")
   payrollRecords      PayrollRecord[]          @relation("PayrollEmployee")
 
+  @@index([campusId, accountType, deletedAt, isActive])
   @@map("users")
 }
 
@@ -566,6 +567,7 @@ model AuditLog {
 
   @@index([targetType, targetId])
   @@index([actorUserId, createdAt])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
@@ -610,6 +612,7 @@ model Student {
 
   @@index([studentCode])
   @@index([brn])
+  @@index([campusId, deletedAt, isActive])
   @@map("students")
 }
 
@@ -635,6 +638,7 @@ model StudentEnrollment {
 
   @@unique([studentId, academicYearId])
   @@index([academicYearId, sectionId])
+  @@index([sectionId, status])
   @@map("student_enrollments")
 }
 
@@ -871,6 +875,7 @@ model StudentAttendance {
 
   @@unique([studentId, date])
   @@index([sectionId, date])
+  @@index([date, status])
   @@map("student_attendances")
 }
 
@@ -921,6 +926,7 @@ model FeeInvoice {
 
   @@unique([studentId, billingPeriod, title])
   @@index([status, billingPeriod])
+  @@index([campusId, status])
   @@map("fee_invoices")
 }
 
@@ -963,6 +969,7 @@ model CashbookEntry {
   recordedBy User?  @relation("CashbookActor", fields: [recordedById], references: [id], onDelete: SetNull)
 
   @@index([type, entryDate])
+  @@index([campusId, type, entryDate])
   @@map("cashbook_entries")
 }
 
@@ -1047,6 +1054,7 @@ model AdmissionInquiry {
   classLevel ClassLevel @relation(fields: [classLevelId], references: [id])
 
   @@index([status, createdAt])
+  @@index([campusId, status, createdAt])
   @@map("admission_inquiries")
 }
 
@@ -1084,6 +1092,7 @@ model ClassRoutineSlot {
 
   @@index([sectionId, dayOfWeek, startTime])
   @@index([teacherUserId, dayOfWeek, startTime])
+  @@index([dayOfWeek, roomNumber])
   @@map("class_routine_slots")
 }
 

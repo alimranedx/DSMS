@@ -7,10 +7,10 @@ A production-oriented, **100% TypeScript**, API-first **School Management ERP** 
 | **Classes** | `Play`, `Nursery`, `KG`, `Class 1` – `Class 5` (8 levels) |
 | **Versions** | Bangla Version & English Version (separate sections, fees & curriculum) |
 | **Weekend** | Friday–Saturday (configurable in DB) |
-| **Stack** | Next.js 15 (App Router) · NestJS 11 · Prisma 6 · MySQL 8 (`utf8mb4`) · Tailwind CSS |
+| **Stack** | Next.js 15 (App Router) · NestJS 11 · Prisma 6 · MySQL 8 (`utf8mb4`) · Redis (7-day cache) · Tailwind CSS |
 | **Languages & Theme** | English (`/en`) & বাংলা (`/bn`) with Bangla numerals · Light & Dark Mode · Mobile Responsive |
 | **Auth** | Email **or** Phone login/registration for non-admin users · Student ID + PIN Kids Portal |
-| **Security & RBAC** | 13 roles · 69+ atomic permissions · Locked `SUPER_ADMIN` · `ScopeService` · Zod validation · Rate limiting · Immutable Audit Logs |
+| **Security & RBAC** | 13 roles · 69+ atomic permissions · Locked `SUPER_ADMIN` · `ScopeService` · Zod validation · Helmet + Next.js security headers · Tiered rate limiting · Immutable Audit Logs |
 | **Database Backup** | Included & kept up to date at `database/advance_international_school_backup.sql` |
 
 ---
@@ -20,6 +20,7 @@ A production-oriented, **100% TypeScript**, API-first **School Management ERP** 
 ### Prerequisites
 - **Node.js** `>= 20` (tested on `v24.12.0`, npm `11.6.2`)
 - **MySQL 8.x** running on port `3306` (e.g., [Laragon](https://laragon.org/), XAMPP, or standalone MySQL Server)
+- **Redis** *(optional, recommended)* on port `6379` (included in Laragon — powers the 7-day RBAC/menu/reference cache; automatically falls back to in-memory cache if stopped or `REDIS_URL="disabled"`)
 
 ### Step 1 — Clone the repository
 ```bash
@@ -40,12 +41,13 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-Check `DATABASE_URL` in `apps/api/.env` (default matches Laragon `root` with empty password):
+Check `DATABASE_URL` and `REDIS_URL` in `apps/api/.env` (defaults match Laragon MySQL `root` with empty password and Redis on `127.0.0.1:6379`):
 ```env
 DATABASE_URL="mysql://root:@localhost:3306/advance_international_school?charset=utf8mb4"
+REDIS_URL="redis://127.0.0.1:6379"
 ```
 
-> **Security:** Replace `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` with strong random values before any production deployment. Never commit `.env` or `.env.local`.
+> **Security:** In production (`NODE_ENV=production`), `JWT_ACCESS_SECRET` **must** be a unique secret of at least 32 characters (the API refuses to start with missing, short, or dev-template secrets). Replace `JWT_REFRESH_SECRET` too, and note that Swagger (`/api/v1/docs`) is automatically disabled in production unless `ENABLE_SWAGGER=true`. Never commit `.env` or `.env.local`.
 
 ### Step 3 — Install dependencies & build shared package
 ```bash
@@ -143,7 +145,8 @@ The seed also includes a realistic **client-presentation dataset** (**13 staff, 
 - **Advanced ERP Modules:** Conflict-protected Class Routine (`409`, Fri–Sat weekend badge), 2027 BD Holiday Calendar, Play–KG Competency Rubrics, Annual Student Promotion Wizard, HR Leave & Monthly Payroll (with Eid Bonus), and Print/PDF Document Hub (`ID Card`, `Admit Card`, `TC`).
 - **Executive Analytics & Notification Bell:** Live Recharts analytics on `/portal/admin` (Monthly/Yearly Income vs Expense, Fee Collection `%`, Class & Version Enrollment, Exam Pass Rate & Grade Distribution, Section Seat Capacity, Attendance Rate, Staff Composition & CRM Pipeline) plus a permission-aware header **Notification Bell** with live action counts.
 - **Users, RBAC & Security Split:** Separate **Users** (`/portal/admin/users` — create, edit, suspend, reset password across Staff/Parent/Student), **Access Control (RBAC)** (`/portal/admin/role-assignments` for multi-role, default role, Version/Shift/Section scopes & `ALLOW`/`DENY` overrides + `/portal/admin/roles` matrix with custom role creation & locked `SUPER_ADMIN`), and **Security** (`/portal/gate` pickup verification + `/portal/admin/audit-logs`).
-- **Role-Scoped Security:** Every role sees only its relevant sidebar menus and action buttons in a sticky, independently scrollable module accordion; backend endpoints enforce `PERMISSIONS` + `ScopeService` (no cross-section access, no ID enumeration, locked `SUPER_ADMIN` permissions).
+- **Role-Scoped Security & Hardening:** Every role sees only its relevant sidebar menus and action buttons in a sticky, independently scrollable module accordion; backend endpoints enforce `PERMISSIONS` + `ScopeService` (no cross-section access, no ID enumeration, locked `SUPER_ADMIN` permissions), Helmet + Next.js security headers (`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`), fail-fast production JWT secret check, `trust proxy` in prod, Swagger gated outside prod, and tiered rate limits (`30/min` auth, `15/min` public result lookup & admission inquiries, `240/min` API).
+- **Performance & 7-Day Redis Caching:** Global `CacheModule` caches menus, roles, permissions, scope options, user access context, academics, and public admissions in **Redis for 7 days** with instant event-driven invalidation on every write (plus graceful in-memory fallback if Redis is offline). Backed by **9 composite MySQL indexes**, a **30s client-side TTL reference cache**, and instant sidebar/route loading indicators.
 
 ---
 
@@ -231,6 +234,8 @@ npm run db:restore       # Restore SQL backup onto a new PC (Windows PowerShell)
 | **Bangla text shows `????` in MySQL** | Ensure the DB uses `CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` and `DATABASE_URL` includes `?charset=utf8mb4`. |
 | **Windows `db:backup` / `db:restore` path** | Scripts auto-detect Laragon MySQL (`C:\laragon\bin\mysql\...`) or `mysql`/`mysqldump` in `PATH`. |
 | **Clean `dist/` build conflict on API** | Stop `npm run dev:api` before running `npm run build:api`, then restart `dev:api`. |
+| **Redis not running / want cache disabled locally** | Start Redis in Laragon, or set `REDIS_URL="disabled"` in `apps/api/.env` (the API automatically falls back to in-memory caching). |
+| **Production API fails on startup with `SECURITY ERROR: JWT_ACCESS_SECRET`** | Set a unique `JWT_ACCESS_SECRET` (`>= 32` chars) in your production `.env` — dev template secrets are rejected when `NODE_ENV=production`. |
 
 ---
 

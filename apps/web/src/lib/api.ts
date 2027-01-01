@@ -10,6 +10,41 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Rarely-changing reference GET endpoints cached in browser memory (30s TTL).
+ * Any successful POST/PATCH/PUT/DELETE automatically clears the cache so edits
+ * are immediately visible everywhere without stale reads.
+ */
+const CACHEABLE_PATHS = [
+  '/erp/academics',
+  '/erp/staff/role-options',
+  '/erp/exams',
+  '/b2/holidays',
+  '/rbac/roles',
+  '/rbac/permissions',
+  '/rbac/scope-options',
+  '/public/admissions',
+];
+const CACHE_TTL_MS = 30_000;
+
+const responseCache = new Map<string, { data: unknown; expiresAt: number }>();
+const inflightRequests = new Map<string, Promise<unknown>>();
+
+export function invalidateApiCache(prefix?: string) {
+  if (!prefix) {
+    responseCache.clear();
+    return;
+  }
+  for (const key of responseCache.keys()) {
+    if (key.startsWith(prefix)) responseCache.delete(key);
+  }
+}
+
+function isCacheableGet(path: string, method: string): boolean {
+  if (method !== 'GET') return false;
+  return CACHEABLE_PATHS.some((base) => path === base || path.startsWith(`${base}?`));
+}
+
 function formatFieldName(path: string): string {
   if (!path) return '';
   return path
@@ -24,38 +59,71 @@ export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...options,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  });
+  const method = (options.method || 'GET').toUpperCase();
+  const useCache = typeof window !== 'undefined' && isCacheableGet(path, method);
 
-  if (!res.ok) {
-    let body: { message?: string | string[]; issues?: Array<{ path: string; message: string }> } = {};
-    try {
-      body = await res.json();
-    } catch {
-      // ignore non-json error
+  if (useCache) {
+    const cached = responseCache.get(path);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
     }
-    const baseMsg = Array.isArray(body.message)
-      ? body.message.join(', ')
-      : body.message || `Request failed (${res.status})`;
-
-    const msg =
-      body.issues && body.issues.length > 0
-        ? body.issues
-            .map((i) => {
-              const field = formatFieldName(i.path);
-              return field ? `${field}: ${i.message}` : i.message;
-            })
-            .join(' • ')
-        : baseMsg;
-
-    throw new ApiError(res.status, msg, body.issues);
+    const pending = inflightRequests.get(path);
+    if (pending) {
+      return pending as Promise<T>;
+    }
   }
 
-  return res.json() as Promise<T>;
+  const doFetch = async (): Promise<T> => {
+    const res = await fetch(`${API_URL}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    });
+
+    if (!res.ok) {
+      let body: { message?: string | string[]; issues?: Array<{ path: string; message: string }> } = {};
+      try {
+        body = await res.json();
+      } catch {
+        // ignore non-json error
+      }
+      const baseMsg = Array.isArray(body.message)
+        ? body.message.join(', ')
+        : body.message || `Request failed (${res.status})`;
+
+      const msg =
+        body.issues && body.issues.length > 0
+          ? body.issues
+              .map((i) => {
+                const field = formatFieldName(i.path);
+                return field ? `${field}: ${i.message}` : i.message;
+              })
+              .join(' • ')
+          : baseMsg;
+
+      throw new ApiError(res.status, msg, body.issues);
+    }
+
+    const data = (await res.json()) as T;
+    if (useCache) {
+      responseCache.set(path, { data, expiresAt: Date.now() + CACHE_TTL_MS });
+    } else if (method !== 'GET' && typeof window !== 'undefined') {
+      // Any mutation clears cached reference data so subsequent reads are always fresh
+      invalidateApiCache();
+    }
+    return data;
+  };
+
+  if (!useCache) {
+    return doFetch();
+  }
+
+  const promise = doFetch().finally(() => {
+    inflightRequests.delete(path);
+  });
+  inflightRequests.set(path, promise);
+  return promise;
 }

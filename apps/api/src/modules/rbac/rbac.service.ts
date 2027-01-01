@@ -23,101 +23,128 @@ import crypto from 'crypto';
 import type { RequestUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import {
+  CACHE_TTL_7_DAYS_MS,
+  MemoryCacheService,
+} from '../../common/cache/memory-cache.service';
 
 @Injectable()
 export class RbacService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly cache: MemoryCacheService,
   ) {}
 
-  async resolveUserAccess(userId: string, preferredRoleCode?: string) {
-    const userRoles = await this.prisma.userRole.findMany({
-      where: { userId, role: { isActive: true } },
-      include: {
-        role: {
-          include: {
-            rolePermissions: {
-              include: { permission: true },
+  async resolveUserAccess(
+    userId: string,
+    preferredRoleCode?: string,
+    includeMenu = true,
+    knownPermissionVersion?: number,
+  ) {
+    const pv =
+      knownPermissionVersion ??
+      (
+        await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { permissionVersion: true },
+        })
+      )?.permissionVersion ??
+      1;
+    const cacheKey = `rbac:access:${userId}:${preferredRoleCode ?? 'DEFAULT'}:v${pv}:${includeMenu ? 'm' : 'nom'}`;
+
+    return this.cache.getOrSet(cacheKey, CACHE_TTL_7_DAYS_MS, async () => {
+      const userRoles = await this.prisma.userRole.findMany({
+        where: { userId, role: { isActive: true } },
+        include: {
+          role: {
+            include: {
+              rolePermissions: {
+                include: { permission: true },
+              },
             },
           },
         },
-      },
-      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
-    });
+        orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+      });
 
-    if (userRoles.length === 0) {
-      throw new NotFoundException('No active role assigned to this user');
-    }
+      if (userRoles.length === 0) {
+        throw new NotFoundException('No active role assigned to this user');
+      }
 
-    const availableRoles: RoleSummary[] = userRoles.map((ur) => ({
-      code: ur.role.code,
-      nameEn: ur.role.nameEn,
-      nameBn: ur.role.nameBn,
-      defaultDashboard: ur.role.defaultDashboard,
-    }));
+      const availableRoles: RoleSummary[] = userRoles.map((ur) => ({
+        code: ur.role.code,
+        nameEn: ur.role.nameEn,
+        nameBn: ur.role.nameBn,
+        defaultDashboard: ur.role.defaultDashboard,
+      }));
 
-    const selected =
-      (preferredRoleCode && userRoles.find((ur) => ur.role.code === preferredRoleCode)) ||
-      userRoles.find((ur) => ur.isDefault) ||
-      userRoles[0];
+      const selected =
+        (preferredRoleCode && userRoles.find((ur) => ur.role.code === preferredRoleCode)) ||
+        userRoles.find((ur) => ur.isDefault) ||
+        userRoles[0];
 
-    const permSet = new Set<string>(
-      selected.role.rolePermissions.map((rp) => rp.permission.code),
-    );
+      const permSet = new Set<string>(
+        selected.role.rolePermissions.map((rp) => rp.permission.code),
+      );
 
-    // Apply active user-level ALLOW / DENY overrides
-    const now = new Date();
-    const overrides = await this.prisma.userPermissionOverride.findMany({
-      where: {
-        userId,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-      },
-      include: { permission: true },
-    });
+      // Apply active user-level ALLOW / DENY overrides
+      const now = new Date();
+      const overrides = await this.prisma.userPermissionOverride.findMany({
+        where: {
+          userId,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+        include: { permission: true },
+      });
 
-    for (const ov of overrides) {
-      if (ov.effect === 'ALLOW') permSet.add(ov.permission.code);
-      if (ov.effect === 'DENY') permSet.delete(ov.permission.code);
-    }
+      for (const ov of overrides) {
+        if (ov.effect === 'ALLOW') permSet.add(ov.permission.code);
+        if (ov.effect === 'DENY') permSet.delete(ov.permission.code);
+      }
 
-    // Load scopes for the active role
-    const rawScopes = await this.prisma.userScope.findMany({
-      where: { userId, roleId: selected.role.id },
-    });
+      // Load scopes for the active role
+      const rawScopes = await this.prisma.userScope.findMany({
+        where: { userId, roleId: selected.role.id },
+      });
 
-    const scopes: UserScopeDTO[] = rawScopes.map((s) => ({
-      scopeType: s.scopeType as ScopeType,
-      scopeRefId: s.scopeRefId,
-      roleCode: selected.role.code,
-    }));
+      const scopes: UserScopeDTO[] = rawScopes.map((s) => ({
+        scopeType: s.scopeType as ScopeType,
+        scopeRefId: s.scopeRefId,
+        roleCode: selected.role.code,
+      }));
 
-    const effectivePermissions = Array.from(permSet).sort();
-    const menuTree = await this.buildMenuTree(effectivePermissions, selected.role.code);
+      const effectivePermissions = Array.from(permSet).sort();
+      const menuTree = includeMenu
+        ? await this.buildMenuTree(effectivePermissions, selected.role.code)
+        : [];
 
-    return {
-      activeRole: {
-        code: selected.role.code,
-        nameEn: selected.role.nameEn,
-        nameBn: selected.role.nameBn,
+      return {
+        activeRole: {
+          code: selected.role.code,
+          nameEn: selected.role.nameEn,
+          nameBn: selected.role.nameBn,
+          defaultDashboard: selected.role.defaultDashboard,
+        },
+        availableRoles,
+        effectivePermissions,
+        scopes,
+        menuTree,
         defaultDashboard: selected.role.defaultDashboard,
-      },
-      availableRoles,
-      effectivePermissions,
-      scopes,
-      menuTree,
-      defaultDashboard: selected.role.defaultDashboard,
-    };
+      };
+    });
   }
 
   async buildMenuTree(effectivePermissions: string[], activeRoleCode: string): Promise<MenuTreeNode[]> {
     const permSet = new Set(effectivePermissions);
     const isSuperAdmin = activeRoleCode === 'SUPER_ADMIN';
 
-    const allMenus = await this.prisma.menu.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { labelEn: 'asc' }],
-    });
+    const allMenus = await this.cache.getOrSet('menus:active', CACHE_TTL_7_DAYS_MS, () =>
+      this.prisma.menu.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: 'asc' }, { labelEn: 'asc' }],
+      }),
+    );
 
     const canSee = (code: string, requiredPermission: string | null) => {
       // Keep role-exclusive dashboards out of SUPER_ADMIN's sidebar clutter
@@ -177,19 +204,23 @@ export class RbacService {
   }
 
   async listRoles() {
-    return this.prisma.role.findMany({
-      include: {
-        rolePermissions: { include: { permission: true } },
-        _count: { select: { userRoles: true } },
-      },
-      orderBy: [{ isSystem: 'desc' }, { nameEn: 'asc' }],
-    });
+    return this.cache.getOrSet('rbac:roles', CACHE_TTL_7_DAYS_MS, () =>
+      this.prisma.role.findMany({
+        include: {
+          rolePermissions: { include: { permission: true } },
+          _count: { select: { userRoles: true } },
+        },
+        orderBy: [{ isSystem: 'desc' }, { nameEn: 'asc' }],
+      }),
+    );
   }
 
   async listPermissions() {
-    return this.prisma.permission.findMany({
-      orderBy: [{ module: 'asc' }, { code: 'asc' }],
-    });
+    return this.cache.getOrSet('rbac:permissions', CACHE_TTL_7_DAYS_MS, () =>
+      this.prisma.permission.findMany({
+        orderBy: [{ module: 'asc' }, { code: 'asc' }],
+      }),
+    );
   }
 
   async createRole(input: CreateRoleInput, actorUserId: string) {
@@ -223,6 +254,7 @@ export class RbacService {
       afterJson: { code: role.code, permissions: perms.map((p) => p.code) },
     });
 
+    await this.cache.del('rbac:roles');
     return role;
   }
 
@@ -271,6 +303,10 @@ export class RbacService {
       afterJson: perms.map((p) => p.code),
     });
 
+    await Promise.all([
+      this.cache.del('rbac:roles'),
+      this.cache.delByPrefix('rbac:access:'),
+    ]);
     return this.prisma.role.findUnique({
       where: { id: roleId },
       include: { rolePermissions: { include: { permission: true } } },
@@ -525,22 +561,24 @@ export class RbacService {
   }
 
   async getScopeOptions() {
-    const [campuses, versions, shifts, sections, subjects] = await Promise.all([
-      this.prisma.campus.findMany({ select: { id: true, nameEn: true, nameBn: true }, orderBy: { nameEn: 'asc' } }),
-      this.prisma.academicVersion.findMany({ select: { id: true, code: true, nameEn: true, nameBn: true }, orderBy: { nameEn: 'asc' } }),
-      this.prisma.shift.findMany({ select: { id: true, code: true, nameEn: true, nameBn: true }, orderBy: { nameEn: 'asc' } }),
-      this.prisma.section.findMany({
-        select: {
-          id: true,
-          name: true,
-          classLevel: { select: { nameEn: true, nameBn: true } },
-          version: { select: { code: true } },
-        },
-        orderBy: [{ classLevel: { sortOrder: 'asc' } }, { name: 'asc' }],
-      }),
-      this.prisma.subject.findMany({ select: { id: true, code: true, nameEn: true, nameBn: true }, orderBy: { nameEn: 'asc' } }),
-    ]);
-    return { campuses, versions, shifts, sections, subjects };
+    return this.cache.getOrSet('rbac:scope-options', CACHE_TTL_7_DAYS_MS, async () => {
+      const [campuses, versions, shifts, sections, subjects] = await Promise.all([
+        this.prisma.campus.findMany({ select: { id: true, nameEn: true, nameBn: true }, orderBy: { nameEn: 'asc' } }),
+        this.prisma.academicVersion.findMany({ select: { id: true, code: true, nameEn: true, nameBn: true }, orderBy: { nameEn: 'asc' } }),
+        this.prisma.shift.findMany({ select: { id: true, code: true, nameEn: true, nameBn: true }, orderBy: { nameEn: 'asc' } }),
+        this.prisma.section.findMany({
+          select: {
+            id: true,
+            name: true,
+            classLevel: { select: { nameEn: true, nameBn: true } },
+            version: { select: { code: true } },
+          },
+          orderBy: [{ classLevel: { sortOrder: 'asc' } }, { name: 'asc' }],
+        }),
+        this.prisma.subject.findMany({ select: { id: true, code: true, nameEn: true, nameBn: true }, orderBy: { nameEn: 'asc' } }),
+      ]);
+      return { campuses, versions, shifts, sections, subjects };
+    });
   }
 
   private async assertUniqueUserContact(email: string | null, phone: string | null, excludeUserId?: string) {
@@ -719,6 +757,7 @@ export class RbacService {
       afterJson: { isActive },
     });
 
+    await this.cache.delByPrefix(`rbac:access:${userId}:`);
     return this.getUserWithRolesOrThrow(userId);
   }
 
@@ -805,6 +844,10 @@ export class RbacService {
       afterJson: { roles: nextCodes, defaultRoleCode: input.defaultRoleCode },
     });
 
+    await Promise.all([
+      this.cache.del('rbac:roles'),
+      this.cache.delByPrefix(`rbac:access:${userId}:`),
+    ]);
     return this.getUserWithRolesOrThrow(userId);
   }
 
@@ -844,6 +887,7 @@ export class RbacService {
       afterJson: { roleId: input.roleId, scopes: input.scopes },
     });
 
+    await this.cache.delByPrefix(`rbac:access:${userId}:`);
     return this.getUserWithRolesOrThrow(userId);
   }
 
@@ -894,6 +938,7 @@ export class RbacService {
       afterJson: { overrides: input.overrides },
     });
 
+    await this.cache.delByPrefix(`rbac:access:${userId}:`);
     return this.getUserWithRolesOrThrow(userId);
   }
 }
