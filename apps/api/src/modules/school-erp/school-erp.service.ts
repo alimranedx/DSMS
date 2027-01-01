@@ -1439,6 +1439,23 @@ export class SchoolErpService {
     });
   }
 
+  /** Dynamic staff/admin role dropdown (excludes locked SUPER_ADMIN, PARENT, and STUDENT) */
+  async listStaffRoleOptions() {
+    return this.prisma.role.findMany({
+      where: {
+        isActive: true,
+        code: { notIn: ['SUPER_ADMIN', 'PARENT', 'STUDENT'] },
+      },
+      select: {
+        code: true,
+        nameEn: true,
+        nameBn: true,
+        isSystem: true,
+      },
+      orderBy: [{ isSystem: 'desc' }, { nameEn: 'asc' }],
+    });
+  }
+
   async createStaff(
     body: {
       fullName: string;

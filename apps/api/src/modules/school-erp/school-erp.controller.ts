@@ -323,6 +323,12 @@ export class SchoolErpController {
     return this.service.listStaff();
   }
 
+  @Get('staff/role-options')
+  @RequirePermission(PERMISSIONS.HR_STAFF_MANAGE)
+  listStaffRoleOptions() {
+    return this.service.listStaffRoleOptions();
+  }
+
   @Post('staff')
   @RequirePermission(PERMISSIONS.HR_STAFF_MANAGE)
   createStaff(
