@@ -526,7 +526,7 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
 
       {/* FEE MODAL */}
       {editingFee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form
             onSubmit={saveFee}
             className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl"
@@ -701,7 +701,7 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
 
       {/* FACILITY MODAL */}
       {editingFacility && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form
             onSubmit={saveFacility}
             className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl"
@@ -846,7 +846,7 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
 
       {/* INFO SECTION MODAL */}
       {editingInfo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form
             onSubmit={saveInfo}
             className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl"

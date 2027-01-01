@@ -158,7 +158,7 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
 
       {/* Add Section Modal */}
       {secModal && data && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitSection} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
             <div className="flex items-center justify-between"><h3 className="font-extrabold">{isBn ? 'নতুন সেকশন যোগ করুন' : 'Add Section'}</h3><button type="button" onClick={() => { setError(''); setSecModal(false); }}><X className="h-5 w-5" /></button></div>
             {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}
@@ -201,7 +201,7 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
 
       {/* Add Subject Modal */}
       {subjModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={submitSubject} className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
             <div className="flex items-center justify-between"><h3 className="font-extrabold">{isBn ? 'নতুন বিষয় যোগ করুন' : 'Add Subject'}</h3><button type="button" onClick={() => { setError(''); setSubjModal(false); }}><X className="h-5 w-5" /></button></div>
             {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{error}</div>}

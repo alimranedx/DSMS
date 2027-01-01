@@ -132,7 +132,7 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form
             onSubmit={submit}
             autoComplete="off"

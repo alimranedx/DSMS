@@ -244,7 +244,7 @@ export function PortalShell({
 
       {/* Mobile drawer */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-50 !m-0 flex lg:hidden">
           <div
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}

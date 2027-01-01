@@ -269,7 +269,7 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
 
       {/* View Full Inquiry Details Modal */}
       {viewing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -338,7 +338,7 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
 
       {/* Edit Inquiry Modal */}
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={saveEdit} className="max-h-[92vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-extrabold">{isBn ? 'ভর্তি আবেদন সম্পাদনা' : 'Edit Admission Inquiry'}</h2>
@@ -428,7 +428,7 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
 
       {/* Convert / Enroll Modal */}
       {converting && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <form onSubmit={convert} className="w-full max-w-md space-y-3 rounded-3xl border surface p-6 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="font-extrabold">{isBn ? 'শিক্ষার্থী হিসেবে ভর্তি করুন' : 'Convert to Enrolled Student'}</h2>
