@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="ais-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#047857" />
+      <stop offset="55%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#064e3b" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded brand emerald background with subtle gold ring -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#ais-bg)" stroke="#fbbf24" stroke-opacity="0.65" stroke-width="2.5" />
+
+  <!-- Graduation cap (matches AIS navbar & portal logo) -->
+  <path d="M32 17L12 26.5L32 36L52 26.5L32 17Z" fill="#ffffff" />
+  <path d="M20 32.5V41.5C20 44.5 25.4 47 32 47C38.6 47 44 44.5 44 41.5V32.5L32 38.2L20 32.5Z" fill="#ecfdf5" fill-opacity="0.95" />
+
+  <!-- Gold tassel -->
+  <path d="M49 27.8V39.5" stroke="#fbbf24" stroke-width="2.8" stroke-linecap="round" />
+  <circle cx="49" cy="41.5" r="2.6" fill="#fbbf24" />
+</svg>
