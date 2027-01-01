@@ -1439,9 +1439,26 @@ export class SchoolErpService {
     });
   }
 
-  /** Dynamic staff/admin role dropdown (excludes locked SUPER_ADMIN, PARENT, and STUDENT) */
+  /** Dynamic staff/admin role dropdown ordered by school hierarchy / priority */
   async listStaffRoleOptions() {
-    return this.prisma.role.findMany({
+    const priorityOrder = [
+      'PRINCIPAL',
+      'VERSION_COORDINATOR',
+      'SHIFT_IN_CHARGE',
+      'OFFICE_CLERK',
+      'EXAM_CONTROLLER',
+      'ACCOUNTANT',
+      'HR_OFFICER',
+      'CLASS_TEACHER',
+      'SUBJECT_TEACHER',
+      'GATE_SUPPORT_STAFF',
+    ];
+    const rankOf = (code: string) => {
+      const idx = priorityOrder.indexOf(code);
+      return idx === -1 ? priorityOrder.length : idx;
+    };
+
+    const roles = await this.prisma.role.findMany({
       where: {
         isActive: true,
         code: { notIn: ['SUPER_ADMIN', 'PARENT', 'STUDENT'] },
@@ -1452,7 +1469,12 @@ export class SchoolErpService {
         nameBn: true,
         isSystem: true,
       },
-      orderBy: [{ isSystem: 'desc' }, { nameEn: 'asc' }],
+      orderBy: [{ nameEn: 'asc' }],
+    });
+
+    return roles.sort((a, b) => {
+      const diff = rankOf(a.code) - rankOf(b.code);
+      return diff !== 0 ? diff : a.nameEn.localeCompare(b.nameEn);
     });
   }
 
