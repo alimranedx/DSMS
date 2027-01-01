@@ -141,7 +141,9 @@ The seed also includes a realistic **client-presentation dataset** (**13 staff, 
 - **Online Admission Form → CRM:** Public applicants submit online → staff review and 1-click enroll in `/portal/admin/inquiries`.
 - **Core ERP Modules:** Academics Setup, Students & Claim Codes, Daily Attendance, Digital Diary/Homework, Notice Board CMS, Fees & **Bilingual Dual-Copy Money Receipts** (Student + Office copy, auto Cashbook Income posting, auditable Void/Reversal), Accounts Cashbook, Exams & **BD GPA 5.0** Results, Public Result Lookup (`/results`), Staff/HR Directory, Authorized Pickup & Gate Verification.
 - **Advanced ERP Modules:** Conflict-protected Class Routine (`409`, Fri–Sat weekend badge), 2027 BD Holiday Calendar, Play–KG Competency Rubrics, Annual Student Promotion Wizard, HR Leave & Monthly Payroll (with Eid Bonus), and Print/PDF Document Hub (`ID Card`, `Admit Card`, `TC`).
-- **Role-Scoped Security:** Every role sees only its relevant sidebar menus and action buttons; backend endpoints enforce `PERMISSIONS` + `ScopeService` (no cross-section access, no ID enumeration, locked `SUPER_ADMIN` permissions).
+- **Executive Analytics & Notification Bell:** Live Recharts analytics on `/portal/admin` (Monthly/Yearly Income vs Expense, Fee Collection `%`, Class & Version Enrollment, Exam Pass Rate & Grade Distribution, Section Seat Capacity, Attendance Rate, Staff Composition & CRM Pipeline) plus a permission-aware header **Notification Bell** with live action counts.
+- **Users, RBAC & Security Split:** Separate **Users** (`/portal/admin/users` — create, edit, suspend, reset password across Staff/Parent/Student), **Access Control (RBAC)** (`/portal/admin/role-assignments` for multi-role, default role, Version/Shift/Section scopes & `ALLOW`/`DENY` overrides + `/portal/admin/roles` matrix with custom role creation & locked `SUPER_ADMIN`), and **Security** (`/portal/gate` pickup verification + `/portal/admin/audit-logs`).
+- **Role-Scoped Security:** Every role sees only its relevant sidebar menus and action buttons in a sticky, independently scrollable module accordion; backend endpoints enforce `PERMISSIONS` + `ScopeService` (no cross-section access, no ID enumeration, locked `SUPER_ADMIN` permissions).
 
 ---
 
@@ -152,6 +154,7 @@ The seed also includes a realistic **client-presentation dataset** (**13 staff, 
 | :--- | :--- |
 | Home (EN / BN) | `/en` · `/bn` |
 | Admission Fees, Facilities & Online Apply Form | `/en/admission` · `/bn/admission` |
+| Public Announcements List & Detail | `/en/notices` · `/en/notices/[slug]` |
 | Public Result Lookup (ID + Exam + DOB) | `/en/results` · `/bn/results` |
 | Contact | `/en/contact` · `/bn/contact` |
 | Login (Email/Phone + Student PIN) | `/en/login` |
@@ -167,7 +170,9 @@ The seed also includes a realistic **client-presentation dataset** (**13 staff, 
 | **Daily School Ops** | `/portal/attendance` · `/portal/diary` · `/portal/routine` · `/portal/calendar` · `/portal/gate` |
 | **Exams & Assessment** | `/portal/exams` · `/portal/exams/rubrics` |
 | **Finance & HR** | `/portal/fees` · `/portal/accounts` · `/portal/hr` · `/portal/hr/payroll` |
-| **Security & Governance** | `/portal/admin/roles` · `/portal/admin/audit-logs` |
+| **Users** | `/portal/admin/users` |
+| **Access Control (RBAC)** | `/portal/admin/role-assignments` · `/portal/admin/roles` |
+| **Security** | `/portal/gate` · `/portal/admin/audit-logs` |
 
 ---
 

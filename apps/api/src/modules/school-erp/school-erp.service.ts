@@ -14,7 +14,7 @@ import type {
   GuardianRelation,
   PaymentMethod,
 } from '@prisma/client';
-import type { StudentPortalModule } from '@ais/shared';
+import { PERMISSIONS, type StudentPortalModule } from '@ais/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ScopeService } from '../rbac/scope.service';
@@ -127,6 +127,379 @@ export class SchoolErpService {
       },
       publishedNotices,
       publishedExams,
+    };
+  }
+
+  async getDashboardAnalytics() {
+    const { campus, year } = await this.getCampusAndYear();
+    const today = new Date();
+    const todayDate = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+    );
+    const currentYear = today.getUTCFullYear();
+
+    const [
+      cashbookEntries,
+      invoices,
+      classes,
+      sections,
+      enrollments,
+      examMarks,
+      attendanceTodayRows,
+      attendanceAllRows,
+      staffRoles,
+      inquiries,
+    ] = await Promise.all([
+      this.prisma.cashbookEntry.findMany({
+        where: { campusId: campus.id },
+        select: { type: true, amount: true, entryDate: true },
+      }),
+      this.prisma.feeInvoice.findMany({
+        where: { campusId: campus.id, status: { not: 'VOID' } },
+        select: { status: true, amountDue: true, discount: true, amountPaid: true },
+      }),
+      this.prisma.classLevel.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: 'asc' },
+        select: { id: true, code: true, nameEn: true, nameBn: true },
+      }),
+      this.prisma.section.findMany({
+        where: { campusId: campus.id, isActive: true },
+        include: {
+          classLevel: { select: { nameEn: true, nameBn: true, sortOrder: true } },
+          version: { select: { code: true } },
+          _count: {
+            select: {
+              enrollments: { where: { status: 'ACTIVE', student: { deletedAt: null, isActive: true } } },
+            },
+          },
+        },
+        orderBy: [{ classLevel: { sortOrder: 'asc' } }, { name: 'asc' }],
+      }),
+      this.prisma.studentEnrollment.findMany({
+        where: {
+          status: 'ACTIVE',
+          student: { campusId: campus.id, deletedAt: null, isActive: true },
+        },
+        select: {
+          classLevelId: true,
+          version: { select: { code: true } },
+        },
+      }),
+      this.prisma.examMark.findMany({
+        where: { exam: { campusId: campus.id, isPublished: true } },
+        select: { studentId: true, grade: true, gpa: true },
+      }),
+      this.prisma.studentAttendance.groupBy({
+        by: ['status'],
+        where: { date: todayDate },
+        _count: { _all: true },
+      }),
+      this.prisma.studentAttendance.groupBy({
+        by: ['status'],
+        _count: { _all: true },
+      }),
+      this.prisma.userRole.findMany({
+        where: { user: { campusId: campus.id, accountType: 'STAFF', deletedAt: null, isActive: true } },
+        select: { role: { select: { code: true, nameEn: true, nameBn: true } } },
+      }),
+      this.prisma.admissionInquiry.groupBy({
+        by: ['status'],
+        where: { campusId: campus.id },
+        _count: { _all: true },
+      }),
+    ]);
+
+    // 1. Monthly & Yearly Income vs Expense
+    const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MONTH_LABELS_BN = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+    const yearlyMap = new Map<number, { year: string; income: number; expense: number }>();
+
+    for (const e of cashbookEntries) {
+      const amt = Number(e.amount);
+      const yr = e.entryDate.getUTCFullYear();
+      const bucket = yearlyMap.get(yr) ?? { year: String(yr), income: 0, expense: 0 };
+      if (e.type === 'INCOME') bucket.income += amt;
+      else bucket.expense += amt;
+      yearlyMap.set(yr, bucket);
+    }
+
+    // Use current year when it has records; otherwise show the latest year with real entries
+    const yearsWithData = Array.from(yearlyMap.keys()).sort((a, b) => a - b);
+    const activeFinanceYear = yearlyMap.has(currentYear)
+      ? currentYear
+      : (yearsWithData[yearsWithData.length - 1] ?? currentYear);
+
+    const monthly = MONTH_LABELS.map((label, idx) => ({
+      month: idx + 1,
+      labelEn: label,
+      labelBn: MONTH_LABELS_BN[idx],
+      income: 0,
+      expense: 0,
+    }));
+
+    for (const e of cashbookEntries) {
+      const amt = Number(e.amount);
+      const yr = e.entryDate.getUTCFullYear();
+      const mo = e.entryDate.getUTCMonth();
+      if (yr === activeFinanceYear) {
+        if (e.type === 'INCOME') monthly[mo].income += amt;
+        else monthly[mo].expense += amt;
+      }
+    }
+
+    const yearlyFinance = yearsWithData.map((yr) => {
+      const v = yearlyMap.get(yr)!;
+      return { labelEn: v.year, labelBn: v.year, income: v.income, expense: v.expense };
+    });
+
+    // 2. Fee Collection Progress
+    let totalDueRaw = 0;
+    let totalDiscount = 0;
+    let totalCollected = 0;
+    const invoiceCounts: Record<string, number> = { PAID: 0, PARTIAL: 0, UNPAID: 0 };
+    for (const inv of invoices) {
+      totalDueRaw += Number(inv.amountDue);
+      totalDiscount += Number(inv.discount);
+      totalCollected += Number(inv.amountPaid);
+      invoiceCounts[inv.status] = (invoiceCounts[inv.status] ?? 0) + 1;
+    }
+    const totalBilled = Math.max(0, totalDueRaw - totalDiscount);
+    const totalDue = Math.max(0, totalBilled - totalCollected);
+    const collectionRate = totalBilled > 0 ? Math.min(100, Math.round((totalCollected / totalBilled) * 100)) : 0;
+
+    // 3. Students by Class & Version
+    const classMap = new Map<string, { code: string; nameEn: string; nameBn: string; bangla: number; english: number; total: number }>();
+    for (const c of classes) {
+      classMap.set(c.id, { code: c.code, nameEn: c.nameEn, nameBn: c.nameBn, bangla: 0, english: 0, total: 0 });
+    }
+    for (const enr of enrollments) {
+      const bucket = classMap.get(enr.classLevelId);
+      if (!bucket) continue;
+      if (enr.version.code === 'BANGLA') bucket.bangla++;
+      else bucket.english++;
+      bucket.total++;
+    }
+    const studentsByClass = Array.from(classMap.values());
+
+    // 4. Section Capacity Fill %
+    const sectionCapacity = sections.map((s) => ({
+      id: s.id,
+      name: s.name,
+      classNameEn: s.classLevel.nameEn,
+      classNameBn: s.classLevel.nameBn,
+      versionCode: s.version.code,
+      enrolled: s._count.enrollments,
+      capacity: s.capacity,
+      fillPct: s.capacity > 0 ? Math.min(100, Math.round((s._count.enrollments / s.capacity) * 100)) : 0,
+    }));
+
+    // 5. Exam Result Success & Grade Distribution
+    const GRADE_ORDER = ['A+', 'A', 'A-', 'B', 'C', 'D', 'F'];
+    const gradeCounts: Record<string, number> = Object.fromEntries(GRADE_ORDER.map((g) => [g, 0]));
+    const studentFailed = new Map<string, boolean>();
+    let gpaSum = 0;
+    for (const m of examMarks) {
+      gradeCounts[m.grade] = (gradeCounts[m.grade] ?? 0) + 1;
+      gpaSum += Number(m.gpa);
+      const prevFail = studentFailed.get(m.studentId) ?? false;
+      studentFailed.set(m.studentId, prevFail || m.grade === 'F');
+    }
+    const evaluatedStudents = studentFailed.size;
+    const failedStudents = Array.from(studentFailed.values()).filter(Boolean).length;
+    const passedStudents = Math.max(0, evaluatedStudents - failedStudents);
+    const passRate = evaluatedStudents > 0 ? Math.round((passedStudents / evaluatedStudents) * 100) : 0;
+    const avgGpa = examMarks.length > 0 ? Number((gpaSum / examMarks.length).toFixed(2)) : 0;
+
+    // 6. Attendance breakdown (today + historical fallback)
+    const mapAtt = (rows: Array<{ status: string; _count: { _all: number } }>) => {
+      const m: Record<string, number> = { PRESENT: 0, ABSENT: 0, LATE: 0, LEAVE: 0 };
+      let total = 0;
+      for (const r of rows) {
+        m[r.status] = r._count._all;
+        total += r._count._all;
+      }
+      const rate = total > 0 ? Math.round(((m.PRESENT + m.LATE) / total) * 100) : 0;
+      return {
+        present: m.PRESENT,
+        absent: m.ABSENT,
+        late: m.LATE,
+        leave: m.LEAVE,
+        total,
+        rate,
+      };
+    };
+
+    // 7. Staff Composition by Role
+    const roleCountMap = new Map<string, { code: string; nameEn: string; nameBn: string; count: number }>();
+    for (const sr of staffRoles) {
+      const existing = roleCountMap.get(sr.role.code) ?? {
+        code: sr.role.code,
+        nameEn: sr.role.nameEn,
+        nameBn: sr.role.nameBn,
+        count: 0,
+      };
+      existing.count++;
+      roleCountMap.set(sr.role.code, existing);
+    }
+    const staffByRole = Array.from(roleCountMap.values()).sort((a, b) => b.count - a.count);
+
+    // 8. Admissions CRM Pipeline
+    const admissionsPipeline: Record<string, number> = {
+      NEW: 0,
+      CONTACTED: 0,
+      INTERVIEW: 0,
+      APPROVED: 0,
+      ENROLLED: 0,
+      REJECTED: 0,
+    };
+    for (const inq of inquiries) {
+      admissionsPipeline[inq.status] = inq._count._all;
+    }
+
+    return {
+      academicYear: year.name,
+      currentYear: activeFinanceYear,
+      monthlyFinance: monthly,
+      yearlyFinance,
+      feeProgress: { totalBilled, totalCollected, totalDue, totalDiscount, collectionRate, invoiceCounts },
+      studentsByClass,
+      sectionCapacity,
+      examSuccess: {
+        totalEntries: examMarks.length,
+        evaluatedStudents,
+        passedStudents,
+        failedStudents,
+        passRate,
+        avgGpa,
+        gradeDistribution: GRADE_ORDER.map((grade) => ({ grade, count: gradeCounts[grade] ?? 0 })),
+      },
+      attendanceToday: mapAtt(attendanceTodayRows),
+      attendanceOverall: mapAtt(attendanceAllRows),
+      staffByRole,
+      admissionsPipeline,
+    };
+  }
+
+  async getNotifications(user: RequestUser) {
+    const { campus } = await this.getCampusAndYear();
+    const isSuper = user.activeRoleCode === 'SUPER_ADMIN';
+    const has = (code: string) => isSuper || user.effectivePermissions.includes(code);
+
+    const items: Array<{
+      id: string;
+      type: 'PARENT_REQUEST' | 'INQUIRY' | 'LEAVE' | 'FEE_DUE' | 'NOTICE';
+      titleEn: string;
+      titleBn: string;
+      subtitleEn: string;
+      subtitleBn: string;
+      href: string;
+      count?: number;
+      createdAt?: string;
+    }> = [];
+
+    let badgeCount = 0;
+
+    if (has(PERMISSIONS.PARENTS_LINK_REQUEST_VIEW)) {
+      const pendingLinks = await this.prisma.parentLinkRequest.count({ where: { status: 'PENDING' } });
+      if (pendingLinks > 0) {
+        badgeCount += pendingLinks;
+        items.push({
+          id: 'pending-links',
+          type: 'PARENT_REQUEST',
+          titleEn: `${pendingLinks} Pending Parent Verification`,
+          titleBn: `${pendingLinks}টি অভিভাবক ভেরিফিকেশন অপেক্ষমাণ`,
+          subtitleEn: 'Review and approve parent-child links',
+          subtitleBn: 'অভিভাবক-শিক্ষার্থী লিংক যাচাই ও অনুমোদন করুন',
+          href: '/portal/admin/parent-requests',
+          count: pendingLinks,
+        });
+      }
+    }
+
+    if (has(PERMISSIONS.CMS_INQUIRY_MANAGE)) {
+      const newInquiries = await this.prisma.admissionInquiry.count({
+        where: { campusId: campus.id, status: 'NEW' },
+      });
+      if (newInquiries > 0) {
+        badgeCount += newInquiries;
+        items.push({
+          id: 'new-inquiries',
+          type: 'INQUIRY',
+          titleEn: `${newInquiries} New Admission Inquiry`,
+          titleBn: `${newInquiries}টি নতুন ভর্তি আবেদন`,
+          subtitleEn: 'Follow up with prospective guardians',
+          subtitleBn: 'আগ্রহী অভিভাবকদের সাথে যোগাযোগ করুন',
+          href: '/portal/admin/inquiries',
+          count: newInquiries,
+        });
+      }
+    }
+
+    if (has(PERMISSIONS.HR_LEAVE_APPROVE)) {
+      const pendingLeaves = await this.prisma.staffLeaveRequest.count({ where: { status: 'PENDING' } });
+      if (pendingLeaves > 0) {
+        badgeCount += pendingLeaves;
+        items.push({
+          id: 'pending-leaves',
+          type: 'LEAVE',
+          titleEn: `${pendingLeaves} Pending Staff Leave Request`,
+          titleBn: `${pendingLeaves}টি স্টাফ ছুটির আবেদন অপেক্ষমাণ`,
+          subtitleEn: 'Approve or decline leave applications',
+          subtitleBn: 'ছুটির আবেদন পর্যালোচনা করুন',
+          href: '/portal/hr/payroll',
+          count: pendingLeaves,
+        });
+      }
+    }
+
+    if (has(PERMISSIONS.FEES_INVOICE_VIEW) && user.activeRoleCode !== 'PARENT') {
+      const unpaidInvoices = await this.prisma.feeInvoice.count({
+        where: { campusId: campus.id, status: { in: ['UNPAID', 'PARTIAL'] } },
+      });
+      if (unpaidInvoices > 0) {
+        items.push({
+          id: 'unpaid-invoices',
+          type: 'FEE_DUE',
+          titleEn: `${unpaidInvoices} Unpaid / Partial Invoices`,
+          titleBn: `${unpaidInvoices}টি বকেয়া / আংশিক পরিশোধিত বিল`,
+          subtitleEn: 'View fee collection status & receipts',
+          subtitleBn: 'ফি আদায় ও মানি রসিদ দেখুন',
+          href: '/portal/fees',
+          count: unpaidInvoices,
+        });
+      }
+    }
+
+    const isStaff = isSuper || !['PARENT', 'STUDENT'].includes(user.activeRoleCode);
+    const notices = await this.prisma.notice.findMany({
+      where: {
+        campusId: campus.id,
+        isPublished: true,
+        ...(isStaff ? {} : { audience: { in: ['PUBLIC', 'ALL_PORTAL'] } }),
+      },
+      orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }, { createdAt: 'desc' }],
+      take: 4,
+      select: { id: true, titleEn: true, titleBn: true, publishedAt: true, createdAt: true },
+    });
+
+    for (const n of notices) {
+      items.push({
+        id: `notice-${n.id}`,
+        type: 'NOTICE',
+        titleEn: n.titleEn,
+        titleBn: n.titleBn,
+        subtitleEn: 'School Announcement',
+        subtitleBn: 'স্কুল নোটিশ ও ঘোষণা',
+        href: has(PERMISSIONS.COMMS_NOTICE_MANAGE) ? '/portal/notices' : '/portal',
+        createdAt: (n.publishedAt ?? n.createdAt).toISOString(),
+      });
+    }
+
+    return {
+      badgeCount,
+      totalItems: items.length,
+      items,
     };
   }
 

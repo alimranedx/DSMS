@@ -32,6 +32,7 @@ import { getMessages } from '@ais/shared';
 import { useAuth } from './auth-provider';
 import { ThemeToggle } from './theme-toggle';
 import { LangToggle } from './lang-toggle';
+import { NotificationBell } from './notification-bell';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Award,
@@ -287,6 +288,7 @@ export function PortalShell({
           <div className="flex items-center gap-2">
             <LangToggle locale={locale} />
             <ThemeToggle />
+            <NotificationBell locale={locale} />
           </div>
         </header>
 

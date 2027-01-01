@@ -115,6 +115,23 @@ export default function AllUsersPage({ params }: { params: Promise<{ locale: str
   const [resetErr, setResetErr] = useState('');
   const [resetting, setResetting] = useState(false);
 
+  const loadRoles = useCallback(async () => {
+    try {
+      const r = await apiFetch<RoleOpt[]>('/rbac/roles');
+      const sorted = [...r].sort(
+        (a, b) => (ROLE_PRIORITY[a.code] ?? 99) - (ROLE_PRIORITY[b.code] ?? 99) || a.nameEn.localeCompare(b.nameEn),
+      );
+      setRoles(sorted);
+      setCreateForm((prev) => {
+        if (prev.roleCodes.length > 0) return prev;
+        const fallback = sorted.find((x) => x.code === 'OFFICE_CLERK')?.code;
+        return fallback ? { ...prev, roleCodes: [fallback], defaultRoleCode: fallback } : prev;
+      });
+    } catch {
+      // ignore; handled by banner if user fetch fails
+    }
+  }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -124,16 +141,8 @@ export default function AllUsersPage({ params }: { params: Promise<{ locale: str
       if (roleFilter) qs.set('roleCode', roleFilter);
       if (statusFilter !== 'all') qs.set('status', statusFilter);
 
-      const [u, r] = await Promise.all([
-        apiFetch<UserRow[]>(`/rbac/users${qs.toString() ? `?${qs}` : ''}`),
-        apiFetch<RoleOpt[]>('/rbac/roles'),
-      ]);
+      const u = await apiFetch<UserRow[]>(`/rbac/users${qs.toString() ? `?${qs}` : ''}`);
       setUsers(u);
-      setRoles(
-        [...r].sort(
-          (a, b) => (ROLE_PRIORITY[a.code] ?? 99) - (ROLE_PRIORITY[b.code] ?? 99) || a.nameEn.localeCompare(b.nameEn),
-        ),
-      );
     } catch (err) {
       setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Failed to load users' });
     } finally {
@@ -141,11 +150,22 @@ export default function AllUsersPage({ params }: { params: Promise<{ locale: str
     }
   }, [search, typeFilter, roleFilter, statusFilter]);
 
+  // Load roles immediately once on mount (no debounce, no refetch on every search keystroke)
   useEffect(() => {
     if (!canManage) return;
+    loadRoles();
+  }, [canManage, loadRoles]);
+
+  // Load users immediately when search is empty; debounce only while typing
+  useEffect(() => {
+    if (!canManage) return;
+    if (!search.trim()) {
+      loadData();
+      return;
+    }
     const t = setTimeout(loadData, 150);
     return () => clearTimeout(t);
-  }, [canManage, loadData]);
+  }, [canManage, search, loadData]);
 
   const counts = useMemo(() => {
     return {

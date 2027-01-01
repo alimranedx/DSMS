@@ -36,6 +36,17 @@ export class SchoolErpController {
     return this.service.getDashboardSummary();
   }
 
+  @Get('dashboard/analytics')
+  @RequirePermission(PERMISSIONS.DASHBOARD_EXECUTIVE_VIEW)
+  getDashboardAnalytics() {
+    return this.service.getDashboardAnalytics();
+  }
+
+  @Get('notifications')
+  getNotifications(@CurrentUser() user: RequestUser) {
+    return this.service.getNotifications(user);
+  }
+
   // Live Parent & Student Overviews
   @Get('portal/parent-overview')
   @RequirePermission(PERMISSIONS.DASHBOARD_PARENT_VIEW)
