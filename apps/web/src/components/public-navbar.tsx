@@ -98,7 +98,7 @@ export function PublicNavbar({ locale }: { locale: Locale }) {
               {t.nav.portalLogin}
             </Link>
             <Link
-              href={`/${locale}/admission`}
+              href={`/${locale}/admission#apply-form`}
               className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-brand-700 to-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-brand-800 hover:to-brand-700 transition"
             >
               {isBn ? 'ভর্তি আবেদন' : 'Apply Now'}
@@ -145,7 +145,7 @@ export function PublicNavbar({ locale }: { locale: Locale }) {
                 {t.nav.portalLogin}
               </Link>
               <Link
-                href={`/${locale}/admission`}
+                href={`/${locale}/admission#apply-form`}
                 onClick={() => setOpen(false)}
                 className="rounded-xl bg-brand-700 px-3 py-2.5 text-center text-sm font-bold text-white"
               >
