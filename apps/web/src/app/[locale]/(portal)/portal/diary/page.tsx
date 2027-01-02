@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Loader2, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -34,6 +34,8 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [pageError, setPageError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [form, setForm] = useState({ sectionId: '', subjectId: '', titleEn: '', titleBn: '', bodyEn: '', bodyBn: '', dueDate: '' });
 
   const load = () => {
@@ -76,6 +78,7 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSaving(true);
     try {
       await apiFetch(editingId ? `/erp/homework/${editingId}` : '/erp/homework', {
         method: editingId ? 'PATCH' : 'POST',
@@ -87,6 +90,8 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : (isBn ? 'হোমওয়ার্ক সংরক্ষণ করা যায়নি।' : 'Failed to save homework'));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -98,11 +103,14 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
         : `Delete homework "${hw.titleEn}"? This cannot be undone.`,
     );
     if (!ok) return;
+    setDeletingId(hw.id);
     try {
       await apiFetch(`/erp/homework/${hw.id}`, { method: 'DELETE' });
       load();
     } catch (err) {
       setPageError(err instanceof Error ? err.message : (isBn ? 'হোমওয়ার্ক মুছে ফেলা যায়নি।' : 'Failed to delete homework.'));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -144,7 +152,9 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
               {canManage && (
                 <div className="flex gap-1">
                   <button type="button" onClick={() => openEdit(hw)} className="rounded-lg border surface p-1.5 hover:border-brand-500" title={isBn ? 'এডিট' : 'Edit'}><Pencil className="h-3.5 w-3.5" /></button>
-                  <button type="button" onClick={() => remove(hw)} className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30" title={isBn ? 'মুছুন' : 'Delete'}><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => remove(hw)} disabled={deletingId === hw.id} className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-950/30" title={isBn ? 'মুছুন' : 'Delete'}>
+                    {deletingId === hw.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  </button>
                 </div>
               )}
             </div>
@@ -197,7 +207,10 @@ export default function DiaryPage({ params }: { params: Promise<{ locale: string
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'জমা দেওয়ার তারিখ' : 'Due Date'}</label>
               <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'ডায়েরি প্রকাশ করুন' : 'Post Diary'}</button>
+            <button type="submit" disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'ডায়েরি প্রকাশ করুন' : 'Post Diary')}
+            </button>
           </form>
         </div>
       )}

@@ -60,6 +60,12 @@ export class SchoolErpController {
     return this.service.getStudentOverview(user);
   }
 
+  @Get('portal/teacher-overview')
+  @RequirePermission(PERMISSIONS.DASHBOARD_TEACHER_VIEW)
+  getTeacherOverview(@CurrentUser() user: RequestUser) {
+    return this.service.getTeacherOverview(user);
+  }
+
   // Academics (sections scoped to caller's allowed sections!)
   @Get('academics')
   getAcademics(@CurrentUser() user: RequestUser) {
@@ -114,10 +120,26 @@ export class SchoolErpController {
   listStudents(
     @CurrentUser() user: RequestUser,
     @Query('sectionId') sectionId?: string,
+    @Query('classLevelId') classLevelId?: string,
+    @Query('versionId') versionId?: string,
     @Query('versionCode') versionCode?: string,
+    @Query('admissionFrom') admissionFrom?: string,
+    @Query('admissionTo') admissionTo?: string,
     @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.service.listStudents(user, { sectionId, versionCode, search });
+    return this.service.listStudents(user, {
+      sectionId,
+      classLevelId,
+      versionId,
+      versionCode,
+      admissionFrom,
+      admissionTo,
+      search,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
   }
 
   @Post('students')

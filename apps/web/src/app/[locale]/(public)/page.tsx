@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { NavLink } from '@/components/nav-link';
 import {
   ArrowRight,
   Bell,
@@ -208,19 +208,19 @@ export default async function PublicHomePage({
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link
+              <NavLink
                 href={`/${locale}/admission`}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gold-500 px-7 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg hover:bg-gold-400 transition"
               >
                 {isBn ? 'ভর্তির আবেদন ও তথ্য' : 'Explore Admissions'}
                 <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
+              </NavLink>
+              <NavLink
                 href={`/${locale}/login`}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/30 bg-white/10 px-7 py-3.5 text-sm font-bold text-white backdrop-blur-md hover:bg-white/20 transition"
               >
                 {t.hero.ctaSecondary}
-              </Link>
+              </NavLink>
             </div>
           </div>
         </div>
@@ -379,12 +379,12 @@ export default async function PublicHomePage({
               {isBn ? 'আমাদের আনন্দময় মুহূর্তগুলো' : 'Moments of Joy & Learning'}
             </h2>
           </div>
-          <Link
+          <NavLink
             href={`/${locale}/admission`}
-            className="text-sm font-bold text-brand-700 hover:underline dark:text-brand-400"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:underline dark:text-brand-400"
           >
             {isBn ? 'ক্যাম্পাস ভিজিটের আবেদন →' : 'Schedule a visit →'}
-          </Link>
+          </NavLink>
         </div>
 
         <div className="grid gap-4 md:grid-cols-12">
@@ -514,9 +514,11 @@ export default async function PublicHomePage({
                   href: `/${locale}/login`,
                 },
               ].map((card) => (
-                <Link
+                <NavLink
                   key={card.title}
                   href={card.href}
+                  spinnerPlacement="none"
+                  pendingClassName="border-gold-400/70 bg-white/15 ring-2 ring-gold-400/30"
                   className="group rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur hover:border-gold-400/50 hover:bg-white/10 transition"
                 >
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-gold-500 text-slate-950">
@@ -527,7 +529,7 @@ export default async function PublicHomePage({
                   <span className="mt-5 inline-flex items-center gap-1 text-xs font-bold text-gold-300 group-hover:translate-x-1 transition">
                     {isBn ? 'প্রবেশ করুন' : 'Open Portal'} <ArrowRight className="h-3.5 w-3.5" />
                   </span>
-                </Link>
+                </NavLink>
               ))}
             </div>
           </div>
@@ -575,12 +577,12 @@ export default async function PublicHomePage({
                 {isBn ? 'সাম্প্রতিক ঘোষণা' : 'Latest Announcements'}
               </h2>
             </div>
-            <Link
+            <NavLink
               href={`/${locale}/admission`}
-              className="text-sm font-bold text-brand-700 hover:underline dark:text-brand-400"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:underline dark:text-brand-400"
             >
               {isBn ? 'ভর্তি নির্দেশিকা দেখুন →' : 'View admission details →'}
-            </Link>
+            </NavLink>
           </div>
 
           <div
@@ -612,24 +614,25 @@ export default async function PublicHomePage({
                       </span>
                     )}
                   </div>
-                  <Link href={`/${locale}/notices/${n.slug}`} className="block">
+                  <NavLink href={`/${locale}/notices/${n.slug}`} spinnerPlacement="none" className="block">
                     <h3 className="mt-3 text-lg font-extrabold group-hover:text-brand-700 dark:group-hover:text-brand-300 transition">
                       {isBn ? n.titleBn : n.titleEn}
                     </h3>
-                  </Link>
+                  </NavLink>
                   <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-muted">
                     {isBn ? n.bodyBn : n.bodyEn}
                   </p>
                 </div>
 
                 <div className="mt-4 pt-2">
-                  <Link
+                  <NavLink
                     href={`/${locale}/notices/${n.slug}`}
+                    spinnerClassName="h-3.5 w-3.5 shrink-0 animate-spin"
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline dark:text-brand-400"
                   >
                     {isBn ? 'বিস্তারিত দেখুন' : 'View details'}
                     <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                  </Link>
+                  </NavLink>
                 </div>
               </div>
             ))}
@@ -637,13 +640,13 @@ export default async function PublicHomePage({
 
           {hasMoreNotices && (
             <div className="mt-8 text-center">
-              <Link
+              <NavLink
                 href={`/${locale}/notices`}
                 className="inline-flex items-center gap-2 rounded-2xl border border-brand-600/30 bg-white px-6 py-3 text-sm font-bold text-brand-700 shadow-sm hover:border-brand-600 hover:bg-brand-600 hover:text-white dark:bg-slate-900 dark:text-brand-300 dark:hover:bg-brand-600 dark:hover:text-white transition"
               >
                 {isBn ? 'সকল ঘোষণা দেখুন' : 'View all announcements'}
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </NavLink>
             </div>
           )}
         </div>
@@ -700,19 +703,19 @@ export default async function PublicHomePage({
               : 'Explore admissions for Play to Class 5 (Bangla & English Version) or activate your Parent Portal today.'}
           </p>
           <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link
+            <NavLink
               href={`/${locale}/admission`}
               className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gold-500 px-8 py-3.5 text-sm font-extrabold text-slate-950 hover:bg-gold-400 transition"
             >
               {isBn ? 'ভর্তি নির্দেশিকা' : 'Admission Guide'}
               <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
+            </NavLink>
+            <NavLink
               href={`/${locale}/register`}
               className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-white/60 bg-white px-8 py-3.5 text-sm font-extrabold text-brand-950 shadow-lg hover:bg-emerald-50 transition"
             >
               {t.nav.parentRegister}
-            </Link>
+            </NavLink>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-5 text-xs text-emerald-100/75">
             <span className="inline-flex items-center gap-1.5">

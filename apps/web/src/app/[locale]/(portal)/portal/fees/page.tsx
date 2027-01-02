@@ -1,7 +1,19 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
-import { Banknote, Check, Plus, Printer, Wallet, X } from 'lucide-react';
+import { useEffect, useMemo, useState, use } from 'react';
+import {
+  Banknote,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Plus,
+  Printer,
+  RotateCcw,
+  Search,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -24,6 +36,8 @@ interface InvoiceRow {
   payments: Array<{ id: string; receiptNo: string; amount: number; method: string; txReference: string | null; paidAt: string; voidedAt: string | null }>;
 }
 
+const FEES_PAGE_LIMIT = 15;
+
 export default function FeesPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: raw } = use(params);
   const locale: Locale = raw === 'bn' ? 'bn' : 'en';
@@ -35,7 +49,13 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
 
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [sections, setSections] = useState<Array<{ id: string; name: string; classLevel: { nameEn: string }; version: { nameEn: string } }>>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
+  const [periodFilter, setPeriodFilter] = useState('');
+  const [searchDraft, setSearchDraft] = useState('');
+  const [searchApplied, setSearchApplied] = useState('');
+  const [page, setPage] = useState(1);
+
   const [genModal, setGenModal] = useState(false);
   const [error, setError] = useState('');
   const [payInv, setPayInv] = useState<InvoiceRow | null>(null);
@@ -43,11 +63,16 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
   const [genForm, setGenForm] = useState({ sectionId: '', title: 'Tuition Fee — February 2027', billingPeriod: '2027-02', amountDue: 2200, discount: 0, dueDate: '2027-02-10' });
   const [payForm, setPayForm] = useState({ amount: 0, method: 'CASH', txReference: '', note: '' });
   const [msg, setMsg] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [collecting, setCollecting] = useState(false);
+  const [voiding, setVoiding] = useState(false);
 
   const load = (status = filter) => {
+    setLoading(true);
     apiFetch<InvoiceRow[]>(`/erp/fees/invoices${status ? `?status=${status}` : ''}`)
       .then(setInvoices)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -58,9 +83,51 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
     }).catch(() => {});
   }, []);
 
+  const periods = useMemo(() => {
+    const set = new Set<string>();
+    for (const inv of invoices) if (inv.billingPeriod) set.add(inv.billingPeriod);
+    return Array.from(set).sort();
+  }, [invoices]);
+
+  const filteredInvoices = useMemo(() => {
+    const q = searchApplied.trim().toLowerCase();
+    return invoices.filter((inv) => {
+      if (periodFilter && inv.billingPeriod !== periodFilter) return false;
+      if (!q) return true;
+      return (
+        inv.invoiceNo.toLowerCase().includes(q) ||
+        inv.title.toLowerCase().includes(q) ||
+        inv.student.studentCode.toLowerCase().includes(q) ||
+        inv.student.nameEn.toLowerCase().includes(q) ||
+        inv.student.nameBn.toLowerCase().includes(q)
+      );
+    });
+  }, [invoices, periodFilter, searchApplied]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredInvoices.length / FEES_PAGE_LIMIT));
+  const pagedInvoices = filteredInvoices.slice((page - 1) * FEES_PAGE_LIMIT, page * FEES_PAGE_LIMIT);
+  const totalDue = filteredInvoices.reduce((a, i) => a + i.balance, 0);
+  const totalPaid = filteredInvoices.reduce((a, i) => a + i.amountPaid, 0);
+
+  const applySearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearchApplied(searchDraft.trim());
+    setPage(1);
+  };
+
+  const resetFilters = () => {
+    setSearchDraft('');
+    setSearchApplied('');
+    setPeriodFilter('');
+    setFilter('');
+    setPage(1);
+    load('');
+  };
+
   const submitGen = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setGenerating(true);
     try {
       const res = await apiFetch<{ created: number; skipped: number }>('/erp/fees/generate-section', {
         method: 'POST',
@@ -71,6 +138,8 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate invoices');
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -78,6 +147,7 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
     e.preventDefault();
     if (!payInv) return;
     setError('');
+    setCollecting(true);
     try {
       const res = await apiFetch<{ payment: { receiptNo: string; amount: number; method: string; txReference: string | null } }>('/erp/fees/payments', {
         method: 'POST',
@@ -96,14 +166,15 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Payment failed');
+    } finally {
+      setCollecting(false);
     }
   };
 
-  const totalDue = invoices.reduce((a, i) => a + i.balance, 0);
-  const totalPaid = invoices.reduce((a, i) => a + i.amountPaid, 0);
+  const hasFilters = Boolean(searchApplied || periodFilter || filter);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-extrabold">
@@ -115,7 +186,7 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
           </p>
         </div>
         {canGenerate && (
-          <button type="button" onClick={() => setGenModal(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white">
+          <button type="button" onClick={() => setGenModal(true)} className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700">
             <Plus className="h-4 w-4" /> {isBn ? 'বাল্ক ইনভয়েস তৈরি' : 'Generate Section Invoices'}
           </button>
         )}
@@ -127,101 +198,184 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border surface p-4 shadow-card">
           <div className="text-xs text-muted">{isBn ? 'মোট আদায়' : 'Collected'}</div>
-          <div className="mt-1 text-2xl font-extrabold text-brand-700 dark:text-brand-300">৳ {totalPaid.toLocaleString()}</div>
+          <div className="mt-1 text-xl font-extrabold text-brand-700 dark:text-brand-300 sm:text-2xl">৳ {totalPaid.toLocaleString()}</div>
         </div>
         <div className="rounded-2xl border surface p-4 shadow-card">
           <div className="text-xs text-muted">{isBn ? 'মোট বকেয়া' : 'Outstanding Due'}</div>
-          <div className="mt-1 text-2xl font-extrabold text-rose-600 dark:text-rose-400">৳ {totalDue.toLocaleString()}</div>
+          <div className="mt-1 text-xl font-extrabold text-rose-600 dark:text-rose-400 sm:text-2xl">৳ {totalDue.toLocaleString()}</div>
         </div>
-        <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
+        <div className="col-span-2 rounded-2xl border surface p-4 shadow-card sm:col-span-1">
+          <div className="text-xs text-muted">{isBn ? 'ইনভয়েস সংখ্যা' : 'Invoices Found'}</div>
+          <div className="mt-1 text-xl font-extrabold sm:text-2xl">{filteredInvoices.length}</div>
+        </div>
+      </div>
+
+      {/* Filter Bar (explicit Search button — no wasted requests!) */}
+      <form onSubmit={applySearch} className="rounded-2xl border surface p-4 shadow-card space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
+            <input
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
+              placeholder={isBn ? 'শিক্ষার্থী নাম, ID বা ইনভয়েস নম্বর...' : 'Student name, ID, or invoice no...'}
+              className="w-full rounded-xl border surface py-2 pl-9 pr-3 text-xs sm:text-sm outline-none focus:border-brand-500"
+            />
+          </div>
+          <select
+            aria-label={isBn ? 'মাস / পিরিয়ড' : 'Billing period'}
+            value={periodFilter}
+            onChange={(e) => {
+              setPeriodFilter(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-xl border surface px-3 py-2 text-xs font-semibold sm:text-sm"
+          >
+            <option value="">{isBn ? 'সকল মাস / খাত' : 'All Periods'}</option>
+            {periods.map((pr) => (
+              <option key={pr} value={pr}>
+                {pr === '2027-00' ? (isBn ? 'ভর্তি ও সেশন (2027)' : 'Admission (2027-00)') : pr}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">
+            <Search className="h-3.5 w-3.5" /> {isBn ? 'অনুসন্ধান' : 'Search'}
+          </button>
+          {hasFilters && (
+            <button type="button" onClick={resetFilters} className="inline-flex items-center gap-1 rounded-xl border surface px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400">
+              <RotateCcw className="h-3.5 w-3.5" /> {isBn ? 'রিসেট' : 'Reset'}
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
           {['', 'UNPAID', 'PARTIAL', 'PAID'].map((st) => (
             <button
               key={st || 'ALL'}
               type="button"
               onClick={() => {
                 setFilter(st);
+                setPage(1);
                 load(st);
               }}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold ${filter === st ? 'bg-brand-700 text-white' : 'border surface text-muted'}`}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${filter === st ? 'bg-brand-700 text-white shadow-sm' : 'border surface text-muted hover:border-brand-400'}`}
             >
-              {st || 'ALL'}
+              {st || (isBn ? 'সকল' : 'ALL')}
             </button>
           ))}
         </div>
-      </div>
+      </form>
 
-      <div className="overflow-x-auto rounded-2xl border surface shadow-card">
-        <table className="w-full text-left text-xs sm:text-sm">
-          <thead className="surface-muted text-[11px] uppercase tracking-wider text-muted">
-            <tr>
-              <th className="px-4 py-3">Invoice</th>
-              <th className="px-4 py-3">Student</th>
-              <th className="px-4 py-3 text-right">Net Due</th>
-              <th className="px-4 py-3 text-right">Paid</th>
-              <th className="px-4 py-3 text-right">Balance</th>
-              <th className="px-4 py-3">Status</th>
-              {canCollect && <th className="px-4 py-3 text-right">Action</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y dark:divide-slate-800">
-            {invoices.map((inv) => (
-              <tr key={inv.id}>
-                <td className="px-4 py-3">
-                  <div className="font-mono text-[11px] font-bold">{inv.invoiceNo}</div>
-                  <div className="text-xs text-muted">{inv.title}</div>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-bold">{isBn ? inv.student.nameBn : inv.student.nameEn}</div>
-                  <div className="font-mono text-[11px] text-muted">{inv.student.studentCode}</div>
-                </td>
-                <td className="px-4 py-3 text-right font-semibold">৳ {(inv.amountDue - inv.discount).toLocaleString()}</td>
-                <td className="px-4 py-3 text-right font-semibold text-brand-700 dark:text-brand-300">৳ {inv.amountPaid.toLocaleString()}</td>
-                <td className="px-4 py-3 text-right font-extrabold text-rose-600 dark:text-rose-400">৳ {inv.balance.toLocaleString()}</td>
-                <td className="px-4 py-3">
-                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                    inv.status === 'PAID'
-                      ? 'bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300'
-                      : inv.status === 'PARTIAL'
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                        : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                  }`}>
-                    {inv.status}
-                  </span>
-                </td>
-                {canCollect && (
-                  <td className="px-4 py-3 text-right">
-                    {inv.balance > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPayInv(inv);
-                          setPayForm({ amount: inv.balance, method: 'CASH', txReference: '', note: '' });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"
-                      >
-                        <Banknote className="h-3.5 w-3.5" /> {isBn ? 'ফি আদায়' : 'Collect'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const p = inv.payments.find((x) => !x.voidedAt) ?? inv.payments[0];
-                          if (p) setReceipt({ paymentId: p.id, receiptNo: p.receiptNo, studentName: isBn ? inv.student.nameBn : inv.student.nameEn, title: inv.title, amount: p.amount, method: p.method, txRef: p.txReference ?? undefined, voided: Boolean(p.voidedAt) });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-xl border surface px-3 py-1.5 text-xs font-bold"
-                      >
-                        <Printer className="h-3.5 w-3.5" /> {isBn ? 'রসিদ' : 'Receipt'}
-                      </button>
-                    )}
-                  </td>
-                )}
+      {/* Compact Responsive Table (fits cleanly at 1280px with Action always visible!) */}
+      <div className="overflow-hidden rounded-2xl border surface shadow-card">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="surface-muted text-[10px] uppercase tracking-wider text-muted">
+              <tr>
+                <th className="px-3 py-3">{isBn ? 'ইনভয়েস' : 'Invoice'}</th>
+                <th className="px-3 py-3">{isBn ? 'শিক্ষার্থী' : 'Student'}</th>
+                <th className="px-3 py-3 text-right">{isBn ? 'মোট' : 'Net'}</th>
+                <th className="px-3 py-3 text-right">{isBn ? 'জমা' : 'Paid'}</th>
+                <th className="px-3 py-3 text-right">{isBn ? 'বাকি' : 'Due'}</th>
+                <th className="px-3 py-3">{isBn ? 'অবস্থা' : 'Status'}</th>
+                {canCollect && <th className="px-3 py-3 text-right">{isBn ? 'অ্যাকশন' : 'Action'}</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y dark:divide-slate-800">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-muted">
+                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-brand-600" />
+                    {isBn ? 'ইনভয়েস লোড হচ্ছে...' : 'Loading invoices...'}
+                  </td>
+                </tr>
+              ) : pagedInvoices.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-muted">
+                    {isBn ? 'কোনো ইনভয়েস পাওয়া যায়নি।' : 'No matching invoices found.'}
+                  </td>
+                </tr>
+              ) : (
+                pagedInvoices.map((inv) => (
+                  <tr key={inv.id} className="hover:bg-brand-50/30 dark:hover:bg-brand-950/20">
+                    <td className="px-3 py-2.5">
+                      <div className="font-mono text-[11px] font-bold whitespace-nowrap">{inv.invoiceNo}</div>
+                      <div className="max-w-[200px] truncate text-[11px] text-muted">{inv.title}</div>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="max-w-[160px] truncate font-bold">{isBn ? inv.student.nameBn : inv.student.nameEn}</div>
+                      <div className="font-mono text-[10px] text-muted">{inv.student.studentCode}</div>
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">৳ {(inv.amountDue - inv.discount).toLocaleString()}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold text-brand-700 dark:text-brand-300 whitespace-nowrap">৳ {inv.amountPaid.toLocaleString()}</td>
+                    <td className="px-3 py-2.5 text-right font-extrabold text-rose-600 dark:text-rose-400 whitespace-nowrap">৳ {inv.balance.toLocaleString()}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        inv.status === 'PAID'
+                          ? 'bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300'
+                          : inv.status === 'PARTIAL'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                            : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                      }`}>
+                        {inv.status}
+                      </span>
+                    </td>
+                    {canCollect && (
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        {inv.balance > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPayInv(inv);
+                              setPayForm({ amount: inv.balance, method: 'CASH', txReference: '', note: '' });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-brand-700"
+                          >
+                            <Banknote className="h-3.5 w-3.5" /> {isBn ? 'আদায়' : 'Collect'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const p = inv.payments.find((x) => !x.voidedAt) ?? inv.payments[0];
+                              if (p) setReceipt({ paymentId: p.id, receiptNo: p.receiptNo, studentName: isBn ? inv.student.nameBn : inv.student.nameEn, title: inv.title, amount: p.amount, method: p.method, txRef: p.txReference ?? undefined, voided: Boolean(p.voidedAt) });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border surface px-2.5 py-1.5 text-[11px] font-bold hover:border-brand-500"
+                          >
+                            <Printer className="h-3.5 w-3.5" /> {isBn ? 'রসিদ' : 'Receipt'}
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        {filteredInvoices.length > 0 && (
+          <div className="flex flex-col items-center justify-between gap-2 border-t px-4 py-3 text-xs sm:flex-row dark:border-slate-800">
+            <span className="text-muted">
+              {isBn
+                ? `${(page - 1) * FEES_PAGE_LIMIT + 1}–${Math.min(filteredInvoices.length, page * FEES_PAGE_LIMIT)} / মোট ${filteredInvoices.length}`
+                : `Showing ${(page - 1) * FEES_PAGE_LIMIT + 1}–${Math.min(filteredInvoices.length, page * FEES_PAGE_LIMIT)} of ${filteredInvoices.length}`}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="inline-flex items-center gap-1 rounded-lg border surface px-2.5 py-1 font-bold disabled:opacity-45">
+                <ChevronLeft className="h-3.5 w-3.5" /> {isBn ? 'আগের' : 'Prev'}
+              </button>
+              <span className="px-2 font-bold">{page} / {totalPages}</span>
+              <button type="button" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="inline-flex items-center gap-1 rounded-lg border surface px-2.5 py-1 font-bold disabled:opacity-45">
+                {isBn ? 'পরের' : 'Next'} <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Generate Section Invoices Modal */}
@@ -250,7 +404,10 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
                 <input type="number" required min={1} placeholder="2500" value={genForm.amountDue} onChange={(e) => setGenForm({ ...genForm, amountDue: Number(e.target.value) })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
               </div>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'ইনভয়েস তৈরি করুন' : 'Generate Invoices'}</button>
+            <button type="submit" disabled={generating} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {generating && <Loader2 className="h-4 w-4 animate-spin" />}
+              {generating ? (isBn ? 'তৈরি হচ্ছে...' : 'Generating...') : (isBn ? 'ইনভয়েস তৈরি করুন' : 'Generate Invoices')}
+            </button>
           </form>
         </div>
       )}
@@ -276,12 +433,15 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'TxID / রেফারেন্স (ঐচ্ছিক)' : 'TxID / Reference (optional)'}</label>
               <input placeholder="e.g. BK7X92DEMO" value={payForm.txReference} onChange={(e) => setPayForm({ ...payForm, txReference: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'পেমেন্ট নিশ্চিত ও রসিদ ইস্যু করুন' : 'Confirm Payment & Issue Receipt'}</button>
+            <button type="submit" disabled={collecting} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {collecting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {collecting ? (isBn ? 'প্রসেস হচ্ছে...' : 'Processing...') : (isBn ? 'পেমেন্ট নিশ্চিত ও রসিদ ইস্যু করুন' : 'Confirm Payment & Issue Receipt')}
+            </button>
           </form>
         </div>
       )}
 
-      {/* Bilingual Dual-Copy Money Receipt Modal (Student Copy + Office Copy) */}
+      {/* Bilingual Dual-Copy Money Receipt Modal */}
       {receipt && (
         <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border surface p-6 shadow-2xl">
@@ -320,23 +480,30 @@ export default function FeesPage({ params }: { params: Promise<{ locale: string 
               {canVoid && receipt.paymentId && !receipt.voided && (
                 <button
                   type="button"
+                  disabled={voiding}
                   onClick={async () => {
                     const reason = prompt('Reason for voiding/reversing this receipt:');
                     if (!reason || reason.trim().length < 3) return;
-                    await apiFetch(`/erp/fees/payments/${receipt.paymentId}/void`, {
-                      method: 'POST',
-                      body: JSON.stringify({ reason }),
-                    });
-                    setReceipt(null);
-                    setMsg(`Receipt ${receipt.receiptNo} voided & reversed in cashbook.`);
-                    load();
+                    setVoiding(true);
+                    try {
+                      await apiFetch(`/erp/fees/payments/${receipt.paymentId}/void`, {
+                        method: 'POST',
+                        body: JSON.stringify({ reason }),
+                      });
+                      setReceipt(null);
+                      setMsg(`Receipt ${receipt.receiptNo} voided & reversed in cashbook.`);
+                      load();
+                    } finally {
+                      setVoiding(false);
+                    }
                   }}
-                  className="rounded-xl border border-rose-300 px-3 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                  className="inline-flex items-center gap-1 rounded-xl border border-rose-300 px-3 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
                 >
+                  {voiding && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Void
                 </button>
               )}
-              <button type="button" onClick={() => setReceipt(null)} className="rounded-xl border surface px-4 py-2.5 text-xs font-bold">Close</button>
+              <button type="button" onClick={() => setReceipt(null)} className="rounded-xl border surface px-4 py-2.5 text-xs font-bold">{isBn ? 'বন্ধ' : 'Close'}</button>
             </div>
           </div>
         </div>

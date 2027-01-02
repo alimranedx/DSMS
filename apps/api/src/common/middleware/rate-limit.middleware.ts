@@ -7,9 +7,16 @@ const buckets = new Map<string, { count: number; resetAt: number }>();
  * - Auth routes (/auth/login, /auth/register): 30 req/min per IP
  * - Upload routes (POST .../photo, .../signature): 20 req/min per IP
  * - Sensitive public endpoints (/public/admission-inquiries, /public/results/lookup): 15 req/min per IP
+ * - Authenticated media reads (GET /uploads/...): 1200 req/min per IP (separate bucket so large directories never exhaust API quota)
  * - General API routes: 240 req/min per IP
+ * - CORS preflights (OPTIONS): skipped
  */
 export function rateLimitMiddleware(req: Request, res: Response, next: NextFunction) {
+  if (req.method === 'OPTIONS') {
+    next();
+    return;
+  }
+
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   const path = req.path;
 
@@ -22,6 +29,7 @@ export function rateLimitMiddleware(req: Request, res: Response, next: NextFunct
   const isSensitivePublic =
     path.includes('/public/admission-inquiries') ||
     path.includes('/public/results/lookup');
+  const isMediaRead = req.method === 'GET' && path.includes('/uploads/');
 
   const bucketType = isAuth
     ? 'auth'
@@ -29,8 +37,10 @@ export function rateLimitMiddleware(req: Request, res: Response, next: NextFunct
       ? 'upload'
       : isSensitivePublic
         ? 'pub-sensitive'
-        : 'api';
-  const limit = isAuth ? 30 : isUpload ? 20 : isSensitivePublic ? 15 : 240;
+        : isMediaRead
+          ? 'media-read'
+          : 'api';
+  const limit = isAuth ? 30 : isUpload ? 20 : isSensitivePublic ? 15 : isMediaRead ? 1200 : 240;
   const windowMs = 60 * 1000;
   const key = `${ip}:${bucketType}`;
   const now = Date.now();

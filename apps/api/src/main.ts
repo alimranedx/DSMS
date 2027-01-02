@@ -22,15 +22,15 @@ async function bootstrap() {
   const apiPrefix = process.env.API_PREFIX || 'api/v1';
   app.setGlobalPrefix(apiPrefix);
 
-  app.use(helmet());
-  app.use(cookieParser());
-  app.use(rateLimitMiddleware);
-  app.useGlobalFilters(new AllExceptionsFilter());
-
   app.enableCors({
     origin: (process.env.CORS_ORIGIN || 'http://localhost:3000').split(','),
     credentials: true,
   });
+
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(cookieParser());
+  app.use(rateLimitMiddleware);
+  app.useGlobalFilters(new AllExceptionsFilter());
 
   // Expose Swagger docs only outside production (unless explicitly enabled)
   if (!isProd || process.env.ENABLE_SWAGGER === 'true') {

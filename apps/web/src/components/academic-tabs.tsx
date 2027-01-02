@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { NavLink } from './nav-link';
 import { ArrowRight, CheckCircle2, Clock, Sparkles } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 
@@ -187,19 +187,19 @@ export function AcademicTabs({ locale }: { locale: Locale }) {
             </ul>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link
+              <NavLink
                 href={`/${locale}/admission`}
                 className="inline-flex items-center gap-2 rounded-2xl bg-brand-700 px-6 py-3 text-xs font-bold text-white shadow-sm hover:bg-brand-800 transition sm:text-sm"
               >
                 {isBn ? 'ভর্তির তথ্য জানুন' : 'Explore Admissions'}
                 <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
+              </NavLink>
+              <NavLink
                 href={`/${locale}/contact`}
                 className="inline-flex items-center gap-2 rounded-2xl border surface px-5 py-3 text-xs font-bold hover:border-brand-500 transition sm:text-sm"
               >
                 {isBn ? 'ক্যাম্পাস ভিজিট করুন' : 'Book a Campus Tour'}
-              </Link>
+              </NavLink>
             </div>
           </div>
         </div>

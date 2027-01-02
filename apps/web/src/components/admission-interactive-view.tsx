@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { NavLink } from './nav-link';
 import {
   ArrowRight,
   BookOpen,
@@ -201,13 +201,13 @@ export function AdmissionInteractiveView({
               <Printer className="h-4 w-4" />
               {isBn ? 'ফি বিবরণী প্রিন্ট করুন' : 'Print Fee Summary'}
             </button>
-            <Link
+            <NavLink
               href={`/${locale}/register`}
               className="inline-flex items-center gap-2 rounded-xl bg-gold-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-gold-400 transition"
             >
               {isBn ? 'অভিভাবক রেজিস্ট্রেশন' : 'Parent Registration'}
               <ArrowRight className="h-4 w-4" />
-            </Link>
+            </NavLink>
           </div>
         </div>
       </section>

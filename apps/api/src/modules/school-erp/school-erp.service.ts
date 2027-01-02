@@ -537,25 +537,93 @@ export class SchoolErpService {
         },
       },
     });
-    if (!guardian) return { children: [], notices: [] };
+    if (!guardian) return { children: [], notices: [], exams: [], holidays: [], campus: null };
+
+    const { campus, year } = await this.getCampusAndYear();
 
     const children = await Promise.all(
       guardian.students.map(async (sg) => {
         const st = sg.student;
         const enr = st.enrollments[0];
-        const [attendance, invoices, reports, homework] = await Promise.all([
-          this.getStudentAttendanceSummaryInternal(st.id),
-          sg.canPayFees ? this.listInvoicesForStudentInternal(st.id) : Promise.resolve([]),
-          sg.canViewResults ? this.getStudentPublishedReportsInternal(st.id) : Promise.resolve([]),
-          enr
-            ? this.prisma.homework.findMany({
-                where: { sectionId: enr.sectionId },
-                include: { subject: true },
-                orderBy: { createdAt: 'desc' },
-                take: 5,
-              })
-            : Promise.resolve([]),
-        ]);
+        const [attendance, invoices, reports, homework, routine, classTeacherAssign, rubrics] =
+          await Promise.all([
+            this.getStudentAttendanceSummaryInternal(st.id),
+            sg.canPayFees ? this.listInvoicesForStudentInternal(st.id) : Promise.resolve([]),
+            sg.canViewResults ? this.getStudentPublishedReportsInternal(st.id) : Promise.resolve([]),
+            enr
+              ? this.prisma.homework.findMany({
+                  where: { sectionId: enr.sectionId },
+                  include: {
+                    subject: { select: { nameEn: true, nameBn: true, code: true } },
+                    author: { select: { fullName: true } },
+                  },
+                  orderBy: { createdAt: 'desc' },
+                  take: 12,
+                })
+              : Promise.resolve([]),
+            enr
+              ? this.prisma.classRoutineSlot.findMany({
+                  where: { sectionId: enr.sectionId },
+                  include: {
+                    subject: { select: { nameEn: true, nameBn: true, code: true } },
+                    teacher: { select: { fullName: true } },
+                  },
+                  orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+                })
+              : Promise.resolve([]),
+            enr
+              ? this.prisma.teacherAssignment.findFirst({
+                  where: {
+                    academicYearId: year.id,
+                    sectionId: enr.sectionId,
+                    isClassTeacher: true,
+                  },
+                  include: {
+                    teacher: {
+                      select: {
+                        fullName: true,
+                        phone: true,
+                        email: true,
+                        photoUrl: true,
+                        staffProfile: { select: { designation: true } },
+                      },
+                    },
+                  },
+                })
+              : Promise.resolve(null),
+            sg.canViewResults
+              ? this.prisma.kgRubricEntry.findMany({
+                  where: { studentId: st.id, exam: { isPublished: true } },
+                  include: {
+                    exam: { select: { id: true, nameEn: true, nameBn: true } },
+                  },
+                  orderBy: { updatedAt: 'desc' },
+                })
+              : Promise.resolve([]),
+          ]);
+
+        const feeSummary = invoices.reduce(
+          (acc, inv) => {
+            if (inv.status !== 'VOID') {
+              acc.totalBilled += inv.amountDue;
+              acc.totalDiscount += inv.discount;
+              acc.totalPaid += inv.amountPaid;
+              acc.totalDue += inv.balance;
+            }
+            return acc;
+          },
+          { totalBilled: 0, totalDiscount: 0, totalPaid: 0, totalDue: 0 },
+        );
+
+        const attTotal =
+          attendance.counts.PRESENT +
+          attendance.counts.ABSENT +
+          attendance.counts.LATE +
+          attendance.counts.LEAVE;
+        const attendanceRate =
+          attTotal > 0
+            ? Math.round(((attendance.counts.PRESENT + attendance.counts.LATE) / attTotal) * 100)
+            : 100;
 
         return {
           studentId: st.id,
@@ -563,6 +631,7 @@ export class SchoolErpService {
           nameEn: st.nameEn,
           nameBn: st.nameBn,
           photoUrl: st.photoUrl,
+          bloodGroup: st.bloodGroup,
           relation: sg.relation,
           canManageStudentLogin: sg.canManageStudentLogin,
           canPayFees: sg.canPayFees,
@@ -572,6 +641,15 @@ export class SchoolErpService {
           classLevel: enr?.classLevel ?? null,
           section: enr?.section ?? null,
           rollNumber: enr?.rollNumber ?? null,
+          classTeacher: classTeacherAssign?.teacher
+            ? {
+                fullName: classTeacherAssign.teacher.fullName,
+                phone: classTeacherAssign.teacher.phone,
+                email: classTeacherAssign.teacher.email,
+                photoUrl: classTeacherAssign.teacher.photoUrl,
+                designation: classTeacherAssign.teacher.staffProfile?.designation ?? null,
+              }
+            : null,
           portalControl: st.portalControl
             ? {
                 isLoginEnabled: st.portalControl.isLoginEnabled,
@@ -580,21 +658,58 @@ export class SchoolErpService {
               }
             : null,
           authorizedPickups: st.authorizedPickups,
-          attendance,
+          attendance: { ...attendance, totalDays: attTotal, rate: attendanceRate },
           invoices,
+          feeSummary,
           reports,
+          rubrics,
           homework,
+          routine,
         };
       }),
     );
 
-    const notices = await this.prisma.notice.findMany({
-      where: { isPublished: true, audience: { in: ['PUBLIC', 'ALL_PORTAL'] } },
-      orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
-      take: 6,
-    });
+    const [notices, exams, holidays] = await Promise.all([
+      this.prisma.notice.findMany({
+        where: { isPublished: true, audience: { in: ['PUBLIC', 'ALL_PORTAL'] } },
+        orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
+        take: 10,
+      }),
+      this.prisma.exam.findMany({
+        where: { campusId: campus.id, academicYearId: year.id },
+        orderBy: [{ startDate: 'asc' }, { createdAt: 'desc' }],
+        select: {
+          id: true,
+          nameEn: true,
+          nameBn: true,
+          termCode: true,
+          startDate: true,
+          endDate: true,
+          isPublished: true,
+        },
+      }),
+      this.prisma.academicHoliday.findMany({
+        where: { campusId: campus.id },
+        orderBy: { startDate: 'asc' },
+        take: 20,
+      }),
+    ]);
 
-    return { children, notices };
+    return {
+      children,
+      notices,
+      exams,
+      holidays,
+      campus: {
+        nameEn: campus.nameEn,
+        nameBn: campus.nameBn,
+        phone: campus.phone,
+        email: campus.email,
+        addressEn: campus.addressEn,
+        addressBn: campus.addressBn,
+        weekendDays: campus.weekendDays,
+      },
+    };
   }
 
   async getStudentOverview(user: RequestUser) {
@@ -617,11 +732,11 @@ export class SchoolErpService {
     const allow = (m: StudentPortalModule) => allowedModules.includes(m);
     const enr = student.enrollments[0];
 
-    const [homework, attendance, reports, notices] = await Promise.all([
+    const [homework, attendance, reports, notices, routine] = await Promise.all([
       allow('HOMEWORK') && enr
         ? this.prisma.homework.findMany({
             where: { sectionId: enr.sectionId },
-            include: { subject: true },
+            include: { subject: { select: { nameEn: true, nameBn: true, code: true } } },
             orderBy: { createdAt: 'desc' },
             take: 8,
           })
@@ -638,6 +753,16 @@ export class SchoolErpService {
             orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
             take: 5,
             select: { id: true, titleEn: true, titleBn: true, bodyEn: true, bodyBn: true, publishedAt: true },
+          })
+        : Promise.resolve([]),
+      enr
+        ? this.prisma.classRoutineSlot.findMany({
+            where: { sectionId: enr.sectionId },
+            include: {
+              subject: { select: { nameEn: true, nameBn: true, code: true } },
+              teacher: { select: { fullName: true } },
+            },
+            orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
           })
         : Promise.resolve([]),
     ]);
@@ -657,6 +782,144 @@ export class SchoolErpService {
       homework,
       attendance,
       reports,
+      notices,
+      routine,
+    };
+  }
+
+  async getTeacherOverview(user: RequestUser) {
+    const { campus, year } = await this.getCampusAndYear();
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+
+    const [profile, assignments, routine, exams, notices] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: user.userId },
+        select: {
+          fullName: true,
+          email: true,
+          phone: true,
+          photoUrl: true,
+          staffProfile: { select: { employeeCode: true, designation: true, department: true } },
+        },
+      }),
+      this.prisma.teacherAssignment.findMany({
+        where: { teacherUserId: user.userId, academicYearId: year.id },
+        include: {
+          section: {
+            include: {
+              classLevel: true,
+              version: true,
+              shift: true,
+              _count: { select: { enrollments: { where: { status: 'ACTIVE', student: { deletedAt: null } } } } },
+            },
+          },
+          subject: { select: { nameEn: true, nameBn: true, code: true } },
+        },
+      }),
+      this.prisma.classRoutineSlot.findMany({
+        where: { teacherUserId: user.userId },
+        include: {
+          section: { include: { classLevel: true, version: true } },
+          subject: { select: { nameEn: true, nameBn: true, code: true } },
+        },
+        orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+      }),
+      this.prisma.exam.findMany({
+        where: { campusId: campus.id, academicYearId: year.id },
+        orderBy: [{ startDate: 'asc' }, { createdAt: 'desc' }],
+        take: 4,
+        select: { id: true, nameEn: true, nameBn: true, termCode: true, startDate: true, endDate: true, isPublished: true },
+      }),
+      this.prisma.notice.findMany({
+        where: { isPublished: true, audience: { in: ['PUBLIC', 'ALL_PORTAL', 'STAFF'] } },
+        orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
+        take: 6,
+        select: { id: true, titleEn: true, titleBn: true, bodyEn: true, bodyBn: true, isPinned: true, publishedAt: true },
+      }),
+    ]);
+
+    // Deduplicate assigned sections (class teacher + subject teacher)
+    const sectionMap = new Map<string, {
+      id: string;
+      name: string;
+      roomNumber: string | null;
+      isClassTeacher: boolean;
+      studentCount: number;
+      classLevel: { nameEn: string; nameBn: string };
+      version: { code: string; nameEn: string; nameBn: string };
+      shift: { nameEn: string; nameBn: string };
+      subjects: string[];
+    }>();
+    for (const a of assignments) {
+      const existing = sectionMap.get(a.sectionId);
+      if (existing) {
+        if (a.isClassTeacher) existing.isClassTeacher = true;
+        if (a.subject && !existing.subjects.includes(a.subject.nameEn)) existing.subjects.push(a.subject.nameEn);
+      } else {
+        sectionMap.set(a.sectionId, {
+          id: a.section.id,
+          name: a.section.name,
+          roomNumber: a.section.roomNumber,
+          isClassTeacher: a.isClassTeacher,
+          studentCount: a.section._count.enrollments,
+          classLevel: { nameEn: a.section.classLevel.nameEn, nameBn: a.section.classLevel.nameBn },
+          version: { code: a.section.version.code, nameEn: a.section.version.nameEn, nameBn: a.section.version.nameBn },
+          shift: { nameEn: a.section.shift.nameEn, nameBn: a.section.shift.nameBn },
+          subjects: a.subject ? [a.subject.nameEn] : [],
+        });
+      }
+    }
+
+    const sectionIds = Array.from(sectionMap.keys());
+    const [todayAtt, homework] = await Promise.all([
+      sectionIds.length > 0
+        ? this.prisma.studentAttendance.findMany({
+            where: { sectionId: { in: sectionIds }, date: todayDate },
+            select: { sectionId: true, status: true },
+          })
+        : Promise.resolve([]),
+      sectionIds.length > 0
+        ? this.prisma.homework.findMany({
+            where: { sectionId: { in: sectionIds } },
+            include: {
+              section: { include: { classLevel: true } },
+              subject: { select: { nameEn: true, nameBn: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 6,
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const attBySec = new Map<string, { PRESENT: number; ABSENT: number; LATE: number; LEAVE: number; total: number }>();
+    for (const row of todayAtt) {
+      const cur = attBySec.get(row.sectionId) || { PRESENT: 0, ABSENT: 0, LATE: 0, LEAVE: 0, total: 0 };
+      cur[row.status]++;
+      cur.total++;
+      attBySec.set(row.sectionId, cur);
+    }
+
+    const sections = Array.from(sectionMap.values()).map((s) => ({
+      ...s,
+      todayAttendance: attBySec.get(s.id) || { PRESENT: 0, ABSENT: 0, LATE: 0, LEAVE: 0, total: 0 },
+    }));
+
+    const totalStudents = sections.reduce((sum, s) => sum + s.studentCount, 0);
+
+    return {
+      today: todayStr,
+      profile,
+      stats: {
+        sectionCount: sections.length,
+        totalStudents,
+        periodsCount: routine.length,
+        homeworkCount: homework.length,
+      },
+      sections,
+      routine,
+      homework,
+      exams,
       notices,
     };
   }
@@ -1040,54 +1303,132 @@ export class SchoolErpService {
   // ============================================================
   async listStudents(
     user: RequestUser,
-    filters: { sectionId?: string; versionCode?: string; search?: string },
+    filters: {
+      sectionId?: string;
+      classLevelId?: string;
+      versionId?: string;
+      versionCode?: string;
+      admissionFrom?: string;
+      admissionTo?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    },
   ) {
     const { campus } = await this.getCampusAndYear();
     const allowedIds = await this.scope.getAllowedStudentIds(user);
-    if (allowedIds !== null && allowedIds.length === 0) return [];
+    const usePagination =
+      (typeof filters.page === 'number' && Number.isFinite(filters.page)) ||
+      (typeof filters.limit === 'number' && Number.isFinite(filters.limit));
+
+    const safeLimit = usePagination
+      ? Math.min(100, Math.max(1, Math.floor(filters.limit || 15)))
+      : undefined;
+    const safePage = usePagination
+      ? Math.max(1, Math.floor(filters.page || 1))
+      : 1;
+
+    if (allowedIds !== null && allowedIds.length === 0) {
+      return usePagination
+        ? { items: [], total: 0, page: safePage, limit: safeLimit!, totalPages: 1 }
+        : [];
+    }
 
     const search = filters.search?.trim();
+    const isDateStr = (v?: string) => Boolean(v && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()));
+    const admissionDateFilter: { gte?: Date; lte?: Date } = {};
+    if (isDateStr(filters.admissionFrom)) {
+      admissionDateFilter.gte = new Date(`${filters.admissionFrom!.trim()}T00:00:00.000Z`);
+    }
+    if (isDateStr(filters.admissionTo)) {
+      admissionDateFilter.lte = new Date(`${filters.admissionTo!.trim()}T23:59:59.999Z`);
+    }
 
-    return this.prisma.student.findMany({
-      where: {
-        campusId: campus.id,
-        deletedAt: null,
-        ...(allowedIds !== null ? { id: { in: allowedIds } } : {}),
-        ...(search
-          ? {
-              OR: [
-                { studentCode: { contains: search } },
-                { nameEn: { contains: search } },
-                { nameBn: { contains: search } },
-                { brn: { contains: search } },
-              ],
-            }
-          : {}),
-        ...(filters.sectionId || filters.versionCode
-          ? {
-              enrollments: {
-                some: {
-                  ...(filters.sectionId ? { sectionId: filters.sectionId } : {}),
-                  ...(filters.versionCode ? { version: { code: filters.versionCode } } : {}),
+    const hasEnrollmentFilter = Boolean(
+      filters.sectionId || filters.classLevelId || filters.versionId || filters.versionCode,
+    );
+
+    const where = {
+      campusId: campus.id,
+      deletedAt: null,
+      ...(allowedIds !== null ? { id: { in: allowedIds } } : {}),
+      ...(Object.keys(admissionDateFilter).length > 0 ? { admissionDate: admissionDateFilter } : {}),
+      ...(search
+        ? {
+            OR: [
+              { studentCode: { contains: search } },
+              { nameEn: { contains: search } },
+              { nameBn: { contains: search } },
+              { brn: { contains: search } },
+              {
+                guardians: {
+                  some: {
+                    guardian: {
+                      OR: [
+                        { fullName: { contains: search } },
+                        { phone: { contains: search } },
+                      ],
+                    },
+                  },
                 },
               },
-            }
-          : {}),
+            ],
+          }
+        : {}),
+      ...(hasEnrollmentFilter
+        ? {
+            enrollments: {
+              some: {
+                status: 'ACTIVE' as const,
+                ...(filters.sectionId ? { sectionId: filters.sectionId } : {}),
+                ...(filters.classLevelId ? { classLevelId: filters.classLevelId } : {}),
+                ...(filters.versionId ? { versionId: filters.versionId } : {}),
+                ...(filters.versionCode ? { version: { code: filters.versionCode } } : {}),
+              },
+            },
+          }
+        : {}),
+    };
+
+    const include = {
+      enrollments: {
+        take: 1,
+        orderBy: { enrolledAt: 'desc' as const },
+        include: { version: true, shift: true, classLevel: true, section: true },
       },
-      include: {
-        enrollments: {
-          take: 1,
-          orderBy: { enrolledAt: 'desc' },
-          include: { version: true, shift: true, classLevel: true, section: true },
-        },
-        guardians: {
-          include: { guardian: { select: { id: true, fullName: true, phone: true, email: true } } },
-        },
-        portalControl: { select: { isLoginEnabled: true, lastLoginAt: true } },
-        authorizedPickups: { where: { isActive: true } },
+      guardians: {
+        include: { guardian: { select: { id: true, fullName: true, phone: true, email: true } } },
       },
-      orderBy: [{ createdAt: 'desc' }],
-    });
+      portalControl: { select: { isLoginEnabled: true, lastLoginAt: true } },
+      authorizedPickups: { where: { isActive: true } },
+    };
+
+    if (!usePagination) {
+      return this.prisma.student.findMany({
+        where,
+        include,
+        orderBy: [{ createdAt: 'desc' }, { studentCode: 'asc' }],
+      });
+    }
+
+    const [total, items] = await Promise.all([
+      this.prisma.student.count({ where }),
+      this.prisma.student.findMany({
+        where,
+        include,
+        orderBy: [{ createdAt: 'desc' }, { studentCode: 'asc' }],
+        skip: (safePage - 1) * safeLimit!,
+        take: safeLimit!,
+      }),
+    ]);
+
+    return {
+      items,
+      total,
+      page: safePage,
+      limit: safeLimit!,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit!)),
+    };
   }
 
   private async generateUniqueStudentCode(year: number, verShort: string): Promise<string> {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Check, KeyRound, ShieldCheck } from 'lucide-react';
+import { Check, KeyRound, Loader2, ShieldCheck } from 'lucide-react';
 import { STUDENT_PORTAL_MODULES, type Locale, type StudentPortalModule } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -29,6 +29,7 @@ export default function ParentControlsPage({ params }: { params: Promise<{ local
   const [pinDraft, setPinDraft] = useState<Record<string, string>>({});
   const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const load = () => {
     apiFetch<ChildControlRow[]>('/student-portal/my-children')
@@ -43,8 +44,10 @@ export default function ParentControlsPage({ params }: { params: Promise<{ local
   const updateControl = async (
     studentId: string,
     payload: { isLoginEnabled?: boolean; newPin?: string; allowedModules?: StudentPortalModule[] },
+    key: string,
   ) => {
     setError('');
+    setBusyKey(key);
     try {
       await apiFetch(`/student-portal/children/${studentId}/control`, {
         method: 'PATCH',
@@ -56,6 +59,8 @@ export default function ParentControlsPage({ params }: { params: Promise<{ local
       setTimeout(() => setSavedId(null), 2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -96,14 +101,15 @@ export default function ParentControlsPage({ params }: { params: Promise<{ local
 
                 <button
                   type="button"
-                  disabled={!child.canManageStudentLogin}
-                  onClick={() => updateControl(child.studentId, { isLoginEnabled: !enabled })}
-                  className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  disabled={!child.canManageStudentLogin || busyKey === `${child.studentId}:toggle`}
+                  onClick={() => updateControl(child.studentId, { isLoginEnabled: !enabled }, `${child.studentId}:toggle`)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition disabled:opacity-60 ${
                     enabled
                       ? 'bg-brand-600 text-white hover:bg-brand-700'
                       : 'border surface text-muted hover:border-brand-500'
                   }`}
                 >
+                  {busyKey === `${child.studentId}:toggle` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {enabled
                     ? isBn
                       ? 'লগইন চালু আছে (বন্ধ করুন)'
@@ -142,12 +148,13 @@ export default function ParentControlsPage({ params }: { params: Promise<{ local
                 </div>
                 <button
                   type="button"
-                  disabled={(pinDraft[child.studentId] ?? '').length < 4}
+                  disabled={(pinDraft[child.studentId] ?? '').length < 4 || busyKey === `${child.studentId}:pin`}
                   onClick={() =>
-                    updateControl(child.studentId, { newPin: pinDraft[child.studentId] })
+                    updateControl(child.studentId, { newPin: pinDraft[child.studentId] }, `${child.studentId}:pin`)
                   }
-                  className="rounded-xl bg-brand-900 px-4 py-2 text-xs font-bold text-white disabled:opacity-40 dark:bg-brand-600"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-900 px-4 py-2 text-xs font-bold text-white disabled:opacity-40 dark:bg-brand-600 transition"
                 >
+                  {busyKey === `${child.studentId}:pin` && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {isBn ? 'PIN সেট / রিসেট' : 'Set / Reset PIN'}
                 </button>
               </div>
@@ -164,16 +171,18 @@ export default function ParentControlsPage({ params }: { params: Promise<{ local
                       <button
                         key={mod}
                         type="button"
+                        disabled={busyKey === `${child.studentId}:mod:${mod}`}
                         onClick={() => {
                           const next = active ? mods.filter((m) => m !== mod) : [...mods, mod];
-                          updateControl(child.studentId, { allowedModules: next });
+                          updateControl(child.studentId, { allowedModules: next }, `${child.studentId}:mod:${mod}`);
                         }}
-                        className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition disabled:opacity-60 ${
                           active
                             ? 'bg-brand-600 text-white'
                             : 'border surface-muted text-muted hover:border-brand-400'
                         }`}
                       >
+                        {busyKey === `${child.studentId}:mod:${mod}` && <Loader2 className="h-3 w-3 animate-spin" />}
                         {mod.replace(/_/g, ' ')}
                       </button>
                     );

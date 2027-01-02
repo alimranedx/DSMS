@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Check, Copy, Eye, Pencil, UserCheck, UserPlus, X } from 'lucide-react';
+import { Check, Copy, Eye, Loader2, Pencil, UserCheck, UserPlus, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -83,6 +83,9 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
   const [rollNumber, setRollNumber] = useState(1);
   const [claimBanner, setClaimBanner] = useState<{ studentCode: string; claimCode: string } | null>(null);
   const [error, setError] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
   const load = () => {
     apiFetch<InquiryRow[]>('/b2/inquiries')
@@ -126,6 +129,7 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
     e.preventDefault();
     if (!editing) return;
     setEditError('');
+    setSavingEdit(true);
     try {
       await apiFetch(`/b2/inquiries/${editing.id}`, {
         method: 'PATCH',
@@ -135,16 +139,21 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
       load();
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'Failed to update inquiry');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
   const updateStatus = async (id: string, status: string) => {
     setError('');
+    setUpdatingStatusId(id);
     try {
       await apiFetch(`/b2/inquiries/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update status');
+    } finally {
+      setUpdatingStatusId(null);
     }
   };
 
@@ -152,6 +161,7 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
     e.preventDefault();
     if (!converting) return;
     setError('');
+    setEnrolling(true);
     try {
       const res = await apiFetch<{ student: { studentCode: string }; claimCode: string }>(
         `/b2/inquiries/${converting.id}/convert`,
@@ -162,6 +172,8 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Conversion failed');
+    } finally {
+      setEnrolling(false);
     }
   };
 
@@ -238,9 +250,10 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
                   </button>
                   <select
                     aria-label="Update inquiry status"
+                    disabled={updatingStatusId === r.id}
                     value={r.status}
                     onChange={(e) => updateStatus(r.id, e.target.value)}
-                    className="rounded-xl border surface px-2.5 py-1.5 text-xs font-bold"
+                    className="rounded-xl border surface px-2.5 py-1.5 text-xs font-bold disabled:opacity-60"
                   >
                     {EDITABLE_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
                   </select>
@@ -418,8 +431,9 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
               <button type="button" onClick={() => setEditing(null)} className="rounded-xl border surface px-4 py-2.5 text-xs font-bold">
                 {isBn ? 'বাতিল' : 'Cancel'}
               </button>
-              <button type="submit" className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700">
-                {isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes'}
+              <button type="submit" disabled={savingEdit} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+                {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {savingEdit ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes')}
               </button>
             </div>
           </form>
@@ -447,8 +461,9 @@ export default function InquiriesCrmPage({ params }: { params: Promise<{ locale:
               <label className={labelCls}>{isBn ? 'রোল নম্বর *' : 'Roll Number *'}</label>
               <input type="number" min={1} value={rollNumber} onChange={(e) => setRollNumber(Number(e.target.value))} placeholder="1" className={inputCls} />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">
-              {isBn ? 'ভর্তি ও Claim Code তৈরি করুন' : 'Enroll & Generate Claim Code'}
+            <button type="submit" disabled={enrolling} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {enrolling && <Loader2 className="h-4 w-4 animate-spin" />}
+              {enrolling ? (isBn ? 'ভর্তি হচ্ছে...' : 'Enrolling...') : (isBn ? 'ভর্তি ও Claim Code তৈরি করুন' : 'Enroll & Generate Claim Code')}
             </button>
           </form>
         </div>

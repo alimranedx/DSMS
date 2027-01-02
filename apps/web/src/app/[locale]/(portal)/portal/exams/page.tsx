@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Award, Check, Eye, EyeOff, Pencil, Plus, Save, X } from 'lucide-react';
+import { Award, Check, Eye, EyeOff, Loader2, Pencil, Plus, Save, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -51,6 +51,9 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
   const [editingExamId, setEditingExamId] = useState<string | null>(null);
   const [form, setForm] = useState({ nameEn: '', nameBn: '', termCode: 'HALF_YEARLY', startDate: '' });
   const [error, setError] = useState('');
+  const [savingMarks, setSavingMarks] = useState(false);
+  const [savingExam, setSavingExam] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const loadExams = () => {
     apiFetch<ExamRow[]>('/erp/exams').then((list) => {
@@ -85,6 +88,7 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
 
   const saveMarks = async () => {
     setError('');
+    setSavingMarks(true);
     try {
       await apiFetch(`/erp/exams/${examId}/marks/bulk`, {
         method: 'POST',
@@ -106,6 +110,8 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
       loadExams();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save marks');
+    } finally {
+      setSavingMarks(false);
     }
   };
 
@@ -131,6 +137,7 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
   const saveExam = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSavingExam(true);
     try {
       await apiFetch(editingExamId ? `/erp/exams/${editingExamId}` : '/erp/exams', {
         method: editingExamId ? 'PATCH' : 'POST',
@@ -142,11 +149,14 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
       loadExams();
     } catch (err) {
       setError(err instanceof Error ? err.message : (isBn ? 'পরীক্ষা সংরক্ষণ করা যায়নি।' : 'Failed to save exam'));
+    } finally {
+      setSavingExam(false);
     }
   };
 
   const togglePub = async (ex: ExamRow) => {
     setError('');
+    setTogglingId(ex.id);
     try {
       await apiFetch(`/erp/exams/${ex.id}/publish`, {
         method: 'PATCH',
@@ -155,6 +165,8 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
       loadExams();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update publish status');
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -203,13 +215,14 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
                 {canPublish && (
                   <button
                     type="button"
+                    disabled={togglingId === ex.id}
                     onClick={(e) => {
                       e.stopPropagation();
                       togglePub(ex);
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${ex.isPublished ? 'bg-brand-600 text-white' : 'surface-muted text-muted'}`}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold disabled:opacity-60 ${ex.isPublished ? 'bg-brand-600 text-white' : 'surface-muted text-muted'}`}
                   >
-                    {ex.isPublished ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                    {togglingId === ex.id ? <Loader2 className="h-3 w-3 animate-spin" /> : ex.isPublished ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
                     {ex.isPublished ? (isBn ? 'প্রকাশিত' : 'Published') : (isBn ? 'খসড়া' : 'Draft')}
                   </button>
                 )}
@@ -236,8 +249,9 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
           </div>
         </div>
         {canEnter && (
-          <button type="button" onClick={saveMarks} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white">
-            <Save className="h-4 w-4" /> Save Marks & Compute GPA
+          <button type="button" onClick={saveMarks} disabled={savingMarks || sheet.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+            {savingMarks ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {savingMarks ? (isBn ? 'সেভ হচ্ছে...' : 'Saving...') : (isBn ? 'নম্বর সেভ ও GPA হিসাব করুন' : 'Save Marks & Compute GPA')}
           </button>
         )}
       </div>
@@ -309,7 +323,10 @@ export default function ExamsPage({ params }: { params: Promise<{ locale: string
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'শুরুর তারিখ' : 'Start Date'}</label>
               <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{editingExamId ? (isBn ? 'পরিবর্তন সেভ করুন' : 'Save Changes') : (isBn ? 'পরীক্ষা তৈরি করুন' : 'Create Exam')}</button>
+            <button type="submit" disabled={savingExam} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {savingExam && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingExam ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : editingExamId ? (isBn ? 'পরিবর্তন সেভ করুন' : 'Save Changes') : (isBn ? 'পরীক্ষা তৈরি করুন' : 'Create Exam')}
+            </button>
           </form>
         </div>
       )}

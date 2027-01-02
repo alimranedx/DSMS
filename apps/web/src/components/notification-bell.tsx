@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { NavLink } from './nav-link';
 import {
   Bell,
   CalendarClock,
@@ -130,10 +130,11 @@ export function NotificationBell({ locale }: { locale: Locale }) {
               data.items.map((item) => {
                 const { Icon, cls } = ICON_MAP[item.type] || ICON_MAP.NOTICE;
                 return (
-                  <Link
+                  <NavLink
                     key={item.id}
                     href={`/${locale}${item.href}`}
                     onClick={() => setOpen(false)}
+                    spinnerClassName="h-3.5 w-3.5 shrink-0 animate-spin text-brand-600"
                     className="flex items-start gap-3 px-4 py-3 hover:bg-brand-50/50 dark:hover:bg-brand-950/30 transition"
                   >
                     <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${cls}`}>
@@ -147,7 +148,7 @@ export function NotificationBell({ locale }: { locale: Locale }) {
                         {isBn ? item.subtitleBn : item.subtitleEn}
                       </div>
                     </div>
-                  </Link>
+                  </NavLink>
                 );
               })
             )}

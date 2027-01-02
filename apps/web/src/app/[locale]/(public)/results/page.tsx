@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Award, Printer, Search, Sparkles } from 'lucide-react';
+import { Award, Loader2, Printer, Search, Sparkles } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -53,23 +53,30 @@ export default function PublicResultsPage({ params }: { params: Promise<{ locale
   const isBn = locale === 'bn';
 
   const [exams, setExams] = useState<ExamOpt[]>([]);
+  const [examsLoading, setExamsLoading] = useState(true);
   const [examId, setExamId] = useState('');
   const [studentCode, setStudentCode] = useState('');
   const [dob, setDob] = useState('');
   const [result, setResult] = useState<LookupResult | null>(null);
   const [error, setError] = useState('');
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
-    apiFetch<ExamOpt[]>('/public/results/exams').then((list) => {
-      setExams(list);
-      if (list[0]) setExamId(list[0].id);
-    }).catch(() => {});
+    setExamsLoading(true);
+    apiFetch<ExamOpt[]>('/public/results/exams')
+      .then((list) => {
+        setExams(list);
+        if (list[0]) setExamId(list[0].id);
+      })
+      .catch(() => {})
+      .finally(() => setExamsLoading(false));
   }, []);
 
   const search = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setResult(null);
+    setSearching(true);
     try {
       const data = await apiFetch<LookupResult>(
         `/public/results/lookup?studentCode=${encodeURIComponent(studentCode)}&examId=${encodeURIComponent(examId)}&dob=${encodeURIComponent(dob)}`,
@@ -77,6 +84,8 @@ export default function PublicResultsPage({ params }: { params: Promise<{ locale
       setResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No published result found');
+    } finally {
+      setSearching(false);
     }
   };
 
@@ -107,7 +116,8 @@ export default function PublicResultsPage({ params }: { params: Promise<{ locale
             <label htmlFor="res-exam" className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
               {isBn ? 'পরীক্ষা *' : 'Examination *'}
             </label>
-            <select id="res-exam" required value={examId} onChange={(e) => setExamId(e.target.value)} className="w-full rounded-xl border surface px-3.5 py-2.5 text-sm outline-none focus:border-brand-500">
+            <select id="res-exam" required value={examId} disabled={examsLoading} onChange={(e) => setExamId(e.target.value)} className="w-full rounded-xl border surface px-3.5 py-2.5 text-sm outline-none focus:border-brand-500 disabled:opacity-60">
+              {examsLoading && <option value="">{isBn ? 'পরীক্ষা লোড হচ্ছে...' : 'Loading exams...'}</option>}
               {exams.map((ex) => <option key={ex.id} value={ex.id}>{isBn ? ex.nameBn : ex.nameEn}</option>)}
             </select>
           </div>
@@ -117,8 +127,18 @@ export default function PublicResultsPage({ params }: { params: Promise<{ locale
             </label>
             <input id="res-dob" type="date" required value={dob} onChange={(e) => setDob(e.target.value)} className="w-full rounded-xl border surface px-3.5 py-2.5 text-sm outline-none focus:border-brand-500" />
           </div>
-          <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-bold text-white hover:bg-brand-800 sm:col-span-3">
-            <Search className="h-4 w-4" /> {isBn ? 'ফলাফল খুঁজুন' : 'View Report Card'}
+          <button type="submit" disabled={searching} className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-bold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-75 sm:col-span-3 transition">
+            {searching ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {isBn ? 'ফলাফল খোঁজা হচ্ছে...' : 'Checking result...'}
+              </>
+            ) : (
+              <>
+                <Search className="h-4 w-4" />
+                {isBn ? 'ফলাফল খুঁজুন' : 'View Report Card'}
+              </>
+            )}
           </button>
         </form>
 

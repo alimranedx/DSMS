@@ -35,6 +35,7 @@ import { ThemeToggle } from './theme-toggle';
 import { LangToggle } from './lang-toggle';
 import { NotificationBell } from './notification-bell';
 import { Avatar } from './avatar';
+import { useNavigationProgress } from './navigation-progress';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Award,
@@ -73,6 +74,7 @@ export function PortalShell({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const { startNavigation } = useNavigationProgress();
   const pathname = usePathname() || '';
   const router = useRouter();
   const t = getMessages(locale);
@@ -239,7 +241,11 @@ export function PortalShell({
             value={me.activeRole.code}
             onChange={async (e) => {
               const updated = await switchRole(e.target.value);
-              if (updated) router.push(`/${locale}${updated.defaultDashboard}`);
+              if (updated) {
+                const target = `/${locale}${updated.defaultDashboard}`;
+                startNavigation(target);
+                router.push(target);
+              }
             }}
             className="w-full rounded-xl border surface px-3 py-2 text-xs font-semibold outline-none focus:border-brand-500"
           >
@@ -278,7 +284,9 @@ export function PortalShell({
           type="button"
           onClick={async () => {
             await logout();
-            router.push(`/${locale}/login`);
+            const target = `/${locale}/login`;
+            startNavigation(target);
+            router.push(target);
           }}
           className="flex w-full items-center justify-center gap-2 rounded-xl border surface px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30 transition"
         >
@@ -311,25 +319,19 @@ export function PortalShell({
 
       {/* Main content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-stone-200/90 bg-white/95 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-[#0b1320]/95 sm:px-6">
-          {/* Instant top loading bar during page transitions */}
-          {pendingHref && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-brand-100 dark:bg-brand-950">
-              <div className="h-full w-1/2 animate-[pulse_0.8s_ease-in-out_infinite] rounded-full bg-gradient-to-r from-brand-500 via-gold-400 to-brand-600" />
-            </div>
-          )}
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-stone-200/90 bg-white/95 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-[#0b1320]/95 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border surface lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border surface lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div className="text-sm font-semibold sm:text-base">{t.schoolName}</div>
+            <div className="truncate text-sm font-semibold sm:text-base">{t.schoolName}</div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <LangToggle locale={locale} />
             <ThemeToggle />
             <NotificationBell locale={locale} />

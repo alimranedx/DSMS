@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { NavLink } from '@/components/nav-link';
 import { Clock, GraduationCap, Mail, MapPin, Phone } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { getMessages } from '@ais/shared';
@@ -94,24 +94,24 @@ export default async function PublicLayout({
             </h3>
             <ul className="mt-4 space-y-2.5 text-xs">
               <li>
-                <Link href={`/${locale}#pathways`} className="hover:text-white transition">
+                <NavLink href={`/${locale}#pathways`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1.5 hover:text-white transition">
                   {isBn ? 'প্রারম্ভিক শিক্ষা (প্লে – কেজি)' : 'Early Years (Play – KG)'}
-                </Link>
+                </NavLink>
               </li>
               <li>
-                <Link href={`/${locale}#pathways`} className="hover:text-white transition">
+                <NavLink href={`/${locale}#pathways`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1.5 hover:text-white transition">
                   {isBn ? 'প্রাথমিক শাখা (১ম – ৫ম শ্রেণি)' : 'Primary School (Class 1 – 5)'}
-                </Link>
+                </NavLink>
               </li>
               <li>
-                <Link href={`/${locale}#versions`} className="hover:text-white transition">
+                <NavLink href={`/${locale}#versions`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1.5 hover:text-white transition">
                   {isBn ? 'বাংলা ও ইংরেজি ভার্সন' : 'Bangla & English Version'}
-                </Link>
+                </NavLink>
               </li>
               <li>
-                <Link href={`/${locale}/admission`} className="hover:text-white transition">
+                <NavLink href={`/${locale}/admission`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1.5 hover:text-white transition">
                   {isBn ? 'ভর্তির নিয়মাবলি ও কাগজপত্র' : 'Admission Requirements'}
-                </Link>
+                </NavLink>
               </li>
             </ul>
           </div>
@@ -122,24 +122,24 @@ export default async function PublicLayout({
             </h3>
             <ul className="mt-4 space-y-2.5 text-xs">
               <li>
-                <Link href={`/${locale}/login`} className="hover:text-white transition">
+                <NavLink href={`/${locale}/login`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1.5 hover:text-white transition">
                   {isBn ? 'স্টাফ ও অ্যাডমিন লগইন' : 'Admin & Teacher Login'}
-                </Link>
+                </NavLink>
               </li>
               <li>
-                <Link href={`/${locale}/register`} className="hover:text-white transition">
+                <NavLink href={`/${locale}/register`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1.5 hover:text-white transition">
                   {isBn ? 'অভিভাবক রেজিস্ট্রেশন (Claim Code)' : 'Parent Registration'}
-                </Link>
+                </NavLink>
               </li>
               <li>
-                <Link href={`/${locale}/login`} className="hover:text-white transition">
+                <NavLink href={`/${locale}/login`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1.5 hover:text-white transition">
                   {isBn ? 'শিক্ষার্থী কিডস পোর্টাল (PIN)' : 'Student Kids Portal (PIN)'}
-                </Link>
+                </NavLink>
               </li>
               <li>
-                <Link href={`/${locale}#notices`} className="hover:text-white transition">
+                <NavLink href={`/${locale}#notices`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1.5 hover:text-white transition">
                   {isBn ? 'পাবলিক নোটিশ বোর্ড' : 'Public Notice Board'}
-                </Link>
+                </NavLink>
               </li>
             </ul>
           </div>

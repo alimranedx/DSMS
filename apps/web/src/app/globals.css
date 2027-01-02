@@ -84,8 +84,25 @@
   animation: floatSlow 5s ease-in-out infinite;
 }
 
+@keyframes navProgressSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  50% {
+    transform: translateX(70%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.animate-nav-progress {
+  animation: navProgressSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-float-slow {
+  .animate-float-slow,
+  .animate-nav-progress {
     animation: none;
   }
 }

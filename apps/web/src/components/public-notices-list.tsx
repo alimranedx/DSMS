@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import { NavLink } from './nav-link';
 import { ArrowRight, Calendar, Search } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 
@@ -111,24 +111,25 @@ export function PublicNoticesList({
                     </span>
                   )}
                 </div>
-                <Link href={`/${locale}/notices/${n.slug}`} className="block">
+                <NavLink href={`/${locale}/notices/${n.slug}`} spinnerPlacement="none" className="block">
                   <h2 className="mt-3 text-lg font-extrabold group-hover:text-brand-700 dark:group-hover:text-brand-300 transition">
                     {isBn ? n.titleBn : n.titleEn}
                   </h2>
-                </Link>
+                </NavLink>
                 <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted">
                   {isBn ? n.bodyBn : n.bodyEn}
                 </p>
               </div>
 
               <div className="mt-5 pt-2">
-                <Link
+                <NavLink
                   href={`/${locale}/notices/${n.slug}`}
+                  spinnerClassName="h-3.5 w-3.5 shrink-0 animate-spin"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline dark:text-brand-400"
                 >
                   {isBn ? 'সম্পূর্ণ ঘোষণা পড়ুন' : 'Read full announcement'}
                   <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                </Link>
+                </NavLink>
               </div>
             </div>
           ))}

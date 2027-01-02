@@ -6,6 +6,7 @@ import {
   Check,
   ClipboardList,
   ExternalLink,
+  Loader2,
   Pencil,
   Plus,
   Sparkles,
@@ -100,6 +101,8 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
   const [editingFee, setEditingFee] = useState<Partial<FeeRow> | null>(null);
   const [editingFacility, setEditingFacility] = useState<Partial<FacilityRow> | null>(null);
   const [editingInfo, setEditingInfo] = useState<Partial<InfoRow> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadAll = async () => {
     try {
@@ -132,6 +135,7 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
     e.preventDefault();
     if (!editingFee) return;
     setError('');
+    setSaving(true);
     try {
       const payload = {
         versionCode: editingFee.versionCode || 'ALL',
@@ -162,17 +166,22 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
       flash(isBn ? 'ফি আইটেম সংরক্ষিত হয়েছে!' : 'Fee item saved!');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save fee item');
+    } finally {
+      setSaving(false);
     }
   };
 
   const deleteFee = async (id: string) => {
     if (!confirm(isBn ? 'এই ফি আইটেমটি মুছে ফেলবেন?' : 'Delete this fee item?')) return;
+    setDeletingId(id);
     try {
       await apiFetch(`/admissions-cms/fees/${id}`, { method: 'DELETE' });
       await loadAll();
       flash(isBn ? 'মুছে ফেলা হয়েছে।' : 'Deleted.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -180,6 +189,7 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
     e.preventDefault();
     if (!editingFacility) return;
     setError('');
+    setSaving(true);
     try {
       const payload = {
         category: editingFacility.category || 'EVENTS',
@@ -208,17 +218,22 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
       flash(isBn ? 'সুবিধা সংরক্ষিত হয়েছে!' : 'Facility saved!');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save facility');
+    } finally {
+      setSaving(false);
     }
   };
 
   const deleteFacility = async (id: string) => {
     if (!confirm(isBn ? 'এই সুবিধাটি মুছে ফেলবেন?' : 'Delete this facility?')) return;
+    setDeletingId(id);
     try {
       await apiFetch(`/admissions-cms/facilities/${id}`, { method: 'DELETE' });
       await loadAll();
       flash(isBn ? 'মুছে ফেলা হয়েছে।' : 'Deleted.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -226,6 +241,7 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
     e.preventDefault();
     if (!editingInfo) return;
     setError('');
+    setSaving(true);
     try {
       const payload = {
         sectionType: editingInfo.sectionType || 'ADDITIONAL_INFO',
@@ -252,17 +268,22 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
       flash(isBn ? 'অতিরিক্ত তথ্য সংরক্ষিত হয়েছে!' : 'Info section saved!');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save info section');
+    } finally {
+      setSaving(false);
     }
   };
 
   const deleteInfo = async (id: string) => {
     if (!confirm(isBn ? 'এই তথ্যটি মুছে ফেলবেন?' : 'Delete this info section?')) return;
+    setDeletingId(id);
     try {
       await apiFetch(`/admissions-cms/info-sections/${id}`, { method: 'DELETE' });
       await loadAll();
       flash(isBn ? 'মুছে ফেলা হয়েছে।' : 'Deleted.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -432,10 +453,11 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
                         </button>
                         <button
                           type="button"
+                          disabled={deletingId === f.id}
                           onClick={() => deleteFee(f.id)}
-                          className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/30"
+                          className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:hover:bg-rose-950/30"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          {deletingId === f.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         </button>
                       </div>
                     </td>
@@ -468,10 +490,11 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
                     </button>
                     <button
                       type="button"
+                      disabled={deletingId === fac.id}
                       onClick={() => deleteFacility(fac.id)}
-                      className="rounded-lg border border-rose-200 p-1.5 text-rose-600"
+                      className="rounded-lg border border-rose-200 p-1.5 text-rose-600 disabled:opacity-50"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      {deletingId === fac.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                     </button>
                   </div>
                 )}
@@ -515,10 +538,11 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
                     </button>
                     <button
                       type="button"
+                      disabled={deletingId === sec.id}
                       onClick={() => deleteInfo(sec.id)}
-                      className="rounded-lg border border-rose-200 p-1.5 text-rose-600"
+                      className="rounded-lg border border-rose-200 p-1.5 text-rose-600 disabled:opacity-50"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      {deletingId === sec.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                     </button>
                   </div>
                 )}
@@ -698,9 +722,11 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition"
               >
-                Save Fee Item
+                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : 'Save Fee Item'}
               </button>
             </div>
           </form>
@@ -843,9 +869,11 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition"
               >
-                Save Facility
+                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : 'Save Facility'}
               </button>
             </div>
           </form>
@@ -947,9 +975,11 @@ export default function AdmissionsCmsPage({ params }: { params: Promise<{ locale
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition"
               >
-                Save Section
+                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : 'Save Section'}
               </button>
             </div>
           </form>

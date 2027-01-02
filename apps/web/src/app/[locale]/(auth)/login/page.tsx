@@ -71,7 +71,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
           }`}
         >
           <UserCheck className="h-3.5 w-3.5" />
-          {isBn ? 'অভিভাবক / স্টাফ' : 'Parent / Staff'}
+          {isBn ? 'ব্যবহারকারী' : 'Users'}
         </button>
         <button
           type="button"
@@ -176,7 +176,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
       </form>
 
       <div className="mt-6 border-t pt-4 text-center text-xs text-muted dark:border-slate-800">
-        {isBn ? 'নতুন অভিভাবক?' : 'New parent or guardian?'}{' '}
+        {isBn ? 'নতুন ব্যবহারকারী?' : 'New user?'}{' '}
         <Link href={`/${locale}/register`} className="font-bold text-brand-600 hover:underline">
           {isBn ? 'রেজিস্ট্রেশন করুন' : 'Create an account'}
         </Link>

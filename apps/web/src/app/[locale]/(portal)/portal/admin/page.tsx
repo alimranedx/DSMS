@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import Link from 'next/link';
+import { NavLink } from '@/components/nav-link';
 import {
   Bar,
   BarChart,
@@ -228,14 +228,15 @@ export default function AdminDashboardPage({ params }: { params: Promise<{ local
           {quickActions.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {quickActions.map((qa) => (
-                <Link
+                <NavLink
                   key={qa.href}
                   href={`/${locale}${qa.href}`}
+                  spinnerClassName="h-3.5 w-3.5 shrink-0 animate-spin"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white backdrop-blur hover:bg-white/20 transition"
                 >
                   <qa.icon className="h-3.5 w-3.5 text-gold-300" />
                   {qa.label}
-                </Link>
+                </NavLink>
               ))}
             </div>
           )}
@@ -298,7 +299,7 @@ export default function AdminDashboardPage({ params }: { params: Promise<{ local
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
                 <Tooltip
-                  formatter={(v) => [`৳ ${Number(v ?? 0).toLocaleString()}`, '']}
+                  formatter={(v, name) => [`৳ ${Number(v ?? 0).toLocaleString()}`, String(name || '')]}
                   contentStyle={{ borderRadius: 12, fontSize: 12, color: '#0f172a', backgroundColor: '#ffffff' }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -349,9 +350,9 @@ export default function AdminDashboardPage({ params }: { params: Promise<{ local
           <div className="border-t pt-4 dark:border-slate-800">
             <div className="mb-2 flex items-center justify-between text-xs font-extrabold">
               <span>{isBn ? 'ভর্তি আবেদন পাইপলাইন' : 'Admissions CRM Pipeline'}</span>
-              <Link href={`/${locale}/portal/admin/inquiries`} className="text-brand-600 hover:underline">
+              <NavLink href={`/${locale}/portal/admin/inquiries`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1 text-brand-600 hover:underline">
                 {isBn ? 'দেখুন →' : 'View →'}
-              </Link>
+              </NavLink>
             </div>
             <div className="grid grid-cols-4 gap-1.5 text-center text-[10px]">
               {[
@@ -525,9 +526,9 @@ export default function AdminDashboardPage({ params }: { params: Promise<{ local
                 {isBn ? 'সক্রিয় শিক্ষক ও কর্মকর্তা-কর্মচারী' : 'Active faculty & staff assignments'}
               </p>
             </div>
-            <Link href={`/${locale}/portal/hr`} className="text-xs font-bold text-brand-600 hover:underline">
+            <NavLink href={`/${locale}/portal/hr`} spinnerClassName="h-3 w-3 animate-spin" className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:underline">
               {isBn ? 'সব দেখুন →' : 'HR →'}
-            </Link>
+            </NavLink>
           </div>
           <div className="space-y-3">
             {(analytics?.staffByRole ?? []).map((sr) => {

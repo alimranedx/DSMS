@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, use } from 'react';
-import { CheckCircle2, QrCode, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Loader2, QrCode, ShieldCheck, XCircle } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { Avatar } from '@/components/avatar';
@@ -21,15 +21,19 @@ export default function GateVerifyPage({ params }: { params: Promise<{ locale: s
   const [token, setToken] = useState('AIS-PICKUP-DEMO-001');
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [error, setError] = useState('');
+  const [verifying, setVerifying] = useState(false);
 
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setVerifying(true);
     try {
       const res = await apiFetch<VerifyResult>(`/erp/gate/verify/${encodeURIComponent(token.trim())}`);
       setResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -60,8 +64,9 @@ export default function GateVerifyPage({ params }: { params: Promise<{ locale: s
             className="w-full rounded-xl border surface py-2.5 pl-9 pr-3 font-mono text-sm uppercase outline-none focus:border-brand-500"
           />
         </div>
-        <button type="submit" className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
-          {isBn ? 'যাচাই করুন' : 'Verify'}
+        <button type="submit" disabled={verifying} className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+          {verifying && <Loader2 className="h-4 w-4 animate-spin" />}
+          {verifying ? (isBn ? 'যাচাই হচ্ছে...' : 'Verifying...') : (isBn ? 'যাচাই করুন' : 'Verify')}
         </button>
       </form>
 

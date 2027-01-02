@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { ArrowRight, Check, GraduationCap, Users } from 'lucide-react';
+import { ArrowRight, Check, GraduationCap, Loader2, Users } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { Avatar } from '@/components/avatar';
@@ -127,7 +127,16 @@ export default function PromotionWizardPage({ params }: { params: Promise<{ loca
             disabled={selected.size === 0 || submitting}
             className="inline-flex h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-400"
           >
-            {isBn ? `প্রমোট করুন (${selected.size})` : `Promote (${selected.size})`} <ArrowRight className="h-3.5 w-3.5" />
+            {submitting ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                {isBn ? 'প্রমোট হচ্ছে...' : 'Promoting...'}
+              </>
+            ) : (
+              <>
+                {isBn ? `প্রমোট করুন (${selected.size})` : `Promote (${selected.size})`} <ArrowRight className="h-3.5 w-3.5" />
+              </>
+            )}
           </button>
         </div>
       </div>

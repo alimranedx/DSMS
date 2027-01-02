@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans, Hind_Siliguri, Playfair_Display } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme-provider';
+import { NavigationProgressProvider } from '@/components/navigation-progress';
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -54,7 +55,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen font-sans" suppressHydrationWarning>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <NavigationProgressProvider>{children}</NavigationProgressProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Calendar, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Calendar, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -28,6 +28,8 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [pageError, setPageError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [form, setForm] = useState({ titleEn: '', titleBn: '', holidayType: 'GOVT', startDate: '2027-01-01', endDate: '2027-01-01', note: '' });
 
   const load = () => {
@@ -64,6 +66,7 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSaving(true);
     try {
       await apiFetch(editingId ? `/b2/holidays/${editingId}` : '/b2/holidays', {
         method: editingId ? 'PATCH' : 'POST',
@@ -75,6 +78,8 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : (isBn ? 'ছুটি সংরক্ষণ করা যায়নি।' : 'Failed to save holiday'));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -86,11 +91,14 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
         : `Delete holiday "${h.titleEn}"? This cannot be undone.`,
     );
     if (!ok) return;
+    setDeletingId(h.id);
     try {
       await apiFetch(`/b2/holidays/${h.id}`, { method: 'DELETE' });
       load();
     } catch (err) {
       setPageError(err instanceof Error ? err.message : (isBn ? 'ছুটি মুছে ফেলা যায়নি।' : 'Failed to delete holiday.'));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -127,7 +135,9 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
               {canManage && (
                 <div className="flex gap-1">
                   <button type="button" onClick={() => openEdit(h)} className="rounded-lg border surface p-1.5 hover:border-brand-500" title={isBn ? 'এডিট' : 'Edit'}><Pencil className="h-3.5 w-3.5" /></button>
-                  <button type="button" onClick={() => remove(h)} className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30" title={isBn ? 'মুছুন' : 'Delete'}><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => remove(h)} disabled={deletingId === h.id} className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-950/30" title={isBn ? 'মুছুন' : 'Delete'}>
+                    {deletingId === h.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  </button>
                 </div>
               )}
             </div>
@@ -168,7 +178,10 @@ export default function HolidayCalendarPage({ params }: { params: Promise<{ loca
                 <input type="date" required value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
               </div>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'ছুটি সংরক্ষণ করুন' : 'Save Holiday'}</button>
+            <button type="submit" disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'ছুটি সংরক্ষণ করুন' : 'Save Holiday')}
+            </button>
           </form>
         </div>
       )}

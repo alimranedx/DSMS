@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Check, Save, Sparkles } from 'lucide-react';
+import { Check, Loader2, Save, Sparkles } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -122,8 +122,9 @@ export default function KgRubricsPage({ params }: { params: Promise<{ locale: st
             {isBn ? 'হাতের লেখা, ছড়া, কথা বলা, আচরণ, পরিচ্ছন্নতা, আর্ট ও অংশগ্রহণ মূল্যায়ন।' : 'Descriptive early-years assessment across 7 developmental traits.'}
           </p>
         </div>
-        <button type="button" onClick={save} disabled={saving || rows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white disabled:opacity-50">
-          <Save className="h-4 w-4" /> {isBn ? 'রুব্রিক সেভ করুন' : 'Save Rubrics'}
+        <button type="button" onClick={save} disabled={saving || rows.length === 0} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          {saving ? (isBn ? 'সেভ হচ্ছে...' : 'Saving...') : (isBn ? 'রুব্রিক সেভ করুন' : 'Save Rubrics')}
         </button>
       </div>
 

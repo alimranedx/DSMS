@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Camera, Pencil, PenTool, Plus, UserCog, X } from 'lucide-react';
+import { Camera, Loader2, Pencil, PenTool, Plus, UserCog, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch, apiUpload, resolveMediaUrl } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -46,6 +46,8 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
   const [editStaff, setEditStaff] = useState<StaffRow | null>(null);
   const [editError, setEditError] = useState('');
   const [uploading, setUploading] = useState<'photo' | 'sig' | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [staffForm, setStaffForm] = useState({
     employeeCode: '',
     designation: '',
@@ -102,6 +104,7 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
     e.preventDefault();
     if (!editStaff) return;
     setEditError('');
+    setSavingProfile(true);
     try {
       await apiFetch(`/profile/staff/${editStaff.id}`, {
         method: 'PATCH',
@@ -122,6 +125,8 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
       load();
     } catch (err) {
       setEditError(err instanceof Error ? err.message : 'Failed to update staff profile');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -150,6 +155,7 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setCreating(true);
     try {
       await apiFetch('/erp/staff', { method: 'POST', body: JSON.stringify(form) });
       setOpen(false);
@@ -163,6 +169,8 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create staff');
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -336,9 +344,11 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
             </div>
             <button
               type="submit"
-              className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700"
+              disabled={creating}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition"
             >
-              {isBn ? 'স্টাফ অ্যাকাউন্ট তৈরি করুন' : 'Create Staff Account'}
+              {creating && <Loader2 className="h-4 w-4 animate-spin" />}
+              {creating ? (isBn ? 'তৈরি হচ্ছে...' : 'Creating...') : (isBn ? 'স্টাফ অ্যাকাউন্ট তৈরি করুন' : 'Create Staff Account')}
             </button>
           </form>
         </div>
@@ -357,8 +367,8 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
               <div className="flex items-center gap-3 rounded-2xl border surface-muted p-3">
                 <Avatar src={editStaff.photoUrl} name={editStaff.fullName} size="lg" />
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700">
-                  <Camera className="h-3.5 w-3.5" />
-                  {uploading === 'photo' ? '...' : (isBn ? 'ছবি' : 'Upload Photo')}
+                  {uploading === 'photo' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+                  {uploading === 'photo' ? (isBn ? 'আপলোড হচ্ছে...' : 'Uploading...') : (isBn ? 'ছবি' : 'Upload Photo')}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -390,8 +400,8 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
                   <span className="text-[11px] text-muted">{isBn ? 'কোনো স্বাক্ষর নেই' : 'No signature yet'}</span>
                 )}
                 <label className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-xl border surface px-3 py-1 text-xs font-bold hover:border-brand-500">
-                  <PenTool className="h-3 w-3" />
-                  {uploading === 'sig' ? '...' : (isBn ? 'স্বাক্ষর আপলোড' : 'Upload Signature')}
+                  {uploading === 'sig' ? <Loader2 className="h-3 w-3 animate-spin" /> : <PenTool className="h-3 w-3" />}
+                  {uploading === 'sig' ? (isBn ? 'আপলোড হচ্ছে...' : 'Uploading...') : (isBn ? 'স্বাক্ষর আপলোড' : 'Upload Signature')}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -448,8 +458,9 @@ export default function HrStaffPage({ params }: { params: Promise<{ locale: stri
                 <input value={staffForm.qualification} onChange={(e) => setStaffForm({ ...staffForm, qualification: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
               </div>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
-              {isBn ? 'প্রোফাইল সংরক্ষণ করুন' : 'Save Staff Profile'}
+            <button type="submit" disabled={savingProfile} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingProfile ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'প্রোফাইল সংরক্ষণ করুন' : 'Save Staff Profile')}
             </button>
           </form>
         </div>

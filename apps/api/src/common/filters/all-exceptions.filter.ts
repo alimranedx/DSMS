@@ -58,11 +58,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
       } else if (code === 'P2025') {
         status = HttpStatus.NOT_FOUND;
         message = 'Requested record not found.';
+      } else if (code === 'P2003') {
+        status = HttpStatus.CONFLICT;
+        message = 'This record is linked to other data and cannot be modified or deleted.';
+      } else if (code === 'P2000') {
+        status = HttpStatus.BAD_REQUEST;
+        message = 'One of the submitted values is too long. Please shorten it and try again.';
       }
     }
 
     if (status >= 500) {
       this.logger.error(`${req.method} ${req.url} -> ${status}`, (exception as Error)?.stack);
+    } else if (status === 404 && !req.url.includes('favicon')) {
+      this.logger.warn(`${req.method} ${req.url} -> 404 (${Array.isArray(message) ? message.join('; ') : message})`);
     }
 
     res.status(status).json({

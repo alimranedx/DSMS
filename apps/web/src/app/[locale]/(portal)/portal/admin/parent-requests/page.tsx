@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { CheckCircle2, UserCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Loader2, UserCheck, XCircle } from 'lucide-react';
 import type { Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 
@@ -27,6 +27,7 @@ export default function ParentRequestsPage({ params }: { params: Promise<{ local
 
   const [rows, setRows] = useState<LinkReq[]>([]);
   const [error, setError] = useState('');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const load = () => {
     apiFetch<LinkReq[]>('/rbac/parent-link-requests')
@@ -39,6 +40,7 @@ export default function ParentRequestsPage({ params }: { params: Promise<{ local
   }, []);
 
   const decide = async (id: string, decision: 'APPROVED' | 'REJECTED') => {
+    setBusyKey(`${id}:${decision}`);
     try {
       await apiFetch(`/rbac/parent-link-requests/${id}`, {
         method: 'PATCH',
@@ -50,6 +52,8 @@ export default function ParentRequestsPage({ params }: { params: Promise<{ local
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed');
+    } finally {
+      setBusyKey(null);
     }
   };
 
@@ -122,18 +126,20 @@ export default function ParentRequestsPage({ params }: { params: Promise<{ local
                   <>
                     <button
                       type="button"
+                      disabled={busyKey !== null}
                       onClick={() => decide(r.id, 'APPROVED')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {busyKey === `${r.id}:APPROVED` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                       {isBn ? 'অনুমোদন' : 'Approve'}
                     </button>
                     <button
                       type="button"
+                      disabled={busyKey !== null}
                       onClick={() => decide(r.id, 'REJECTED')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:hover:bg-rose-950/30 transition"
                     >
-                      <XCircle className="h-3.5 w-3.5" />
+                      {busyKey === `${r.id}:REJECTED` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
                       {isBn ? 'বাতিল' : 'Reject'}
                     </button>
                   </>

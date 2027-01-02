@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { NavLink } from '@/components/nav-link';
 import type { Metadata } from 'next';
 import { ArrowLeft, Bell } from 'lucide-react';
 import type { Locale } from '@ais/shared';
@@ -57,13 +57,15 @@ export default async function PublicNoticesPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-      <Link
+      <NavLink
         href={`/${locale}#notices`}
+        spinnerPlacement="start"
+        spinnerClassName="h-3.5 w-3.5 shrink-0 animate-spin"
         className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline dark:text-brand-400"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         {isBn ? 'হোমপেজে ফিরে যান' : 'Back to home'}
-      </Link>
+      </NavLink>
 
       <div className="mt-4 mb-10">
         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-brand-700 dark:text-brand-400">

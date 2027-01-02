@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { CalendarCheck, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CalendarCheck, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -36,6 +36,8 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [form, setForm] = useState({ subjectId: '', teacherUserId: '', dayOfWeek: 'SUN', startTime: '08:00', endTime: '08:40', roomNumber: '' });
 
   const loadSlots = (sid = sectionId) => {
@@ -96,6 +98,7 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSaving(true);
     try {
       await apiFetch(editingId ? `/b2/routine/${editingId}` : '/b2/routine', {
         method: editingId ? 'PATCH' : 'POST',
@@ -106,6 +109,8 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
       loadSlots();
     } catch (err) {
       setError(err instanceof Error ? err.message : (isBn ? 'রুটিন কনফ্লিক্ট পাওয়া গেছে।' : 'Conflict detected'));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -117,11 +122,14 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
         : `Delete ${slot.dayOfWeek} ${slot.startTime}–${slot.endTime} "${slot.subject.nameEn}" slot?`,
     );
     if (!ok) return;
+    setDeletingId(slot.id);
     try {
       await apiFetch(`/b2/routine/${slot.id}`, { method: 'DELETE' });
       loadSlots();
     } catch (err) {
       setError(err instanceof Error ? err.message : (isBn ? 'পিরিয়ড মুছে ফেলা যায়নি।' : 'Failed to delete slot.'));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -181,7 +189,9 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
                         {canManage && (
                           <div className="flex gap-1">
                             <button type="button" onClick={() => openEdit(slot)} className="text-muted hover:text-brand-600" title={isBn ? 'এডিট' : 'Edit'}><Pencil className="h-3 w-3" /></button>
-                            <button type="button" onClick={() => remove(slot)} className="text-rose-500" title={isBn ? 'মুছুন' : 'Delete'}><Trash2 className="h-3 w-3" /></button>
+                            <button type="button" onClick={() => remove(slot)} disabled={deletingId === slot.id} className="text-rose-500 disabled:opacity-50" title={isBn ? 'মুছুন' : 'Delete'}>
+                              {deletingId === slot.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                            </button>
                           </div>
                         )}
                       </div>
@@ -233,7 +243,10 @@ export default function RoutinePage({ params }: { params: Promise<{ locale: stri
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'রুম নম্বর (ঐচ্ছিক)' : 'Room Number (optional)'}</label>
                 <input placeholder="e.g. 204" value={form.roomNumber} onChange={(e) => setForm({ ...form, roomNumber: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
               </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'পিরিয়ড সংরক্ষণ করুন' : 'Save Slot'}</button>
+            <button type="submit" disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {saving ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'পিরিয়ড সংরক্ষণ করুন' : 'Save Slot')}
+            </button>
           </form>
         </div>
       )}

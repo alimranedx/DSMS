@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { NavLink } from '@/components/nav-link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Bell, Calendar } from 'lucide-react';
@@ -81,13 +81,15 @@ export default async function PublicNoticeDetailPage({
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link
+        <NavLink
           href={`/${locale}/notices`}
+          spinnerPlacement="start"
+          spinnerClassName="h-3.5 w-3.5 shrink-0 animate-spin"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline dark:text-brand-400"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {isBn ? 'সকল ঘোষণায় ফিরে যান' : 'Back to all announcements'}
-        </Link>
+        </NavLink>
         <NoticePrintButton label={isBn ? 'প্রিন্ট করুন' : 'Print Notice'} />
       </div>
 
@@ -134,18 +136,21 @@ export default async function PublicNoticeDetailPage({
             <h2 className="text-lg font-extrabold">
               {isBn ? 'অন্যান্য সাম্প্রতিক ঘোষণা' : 'More Recent Announcements'}
             </h2>
-            <Link
+            <NavLink
               href={`/${locale}/notices`}
-              className="text-xs font-bold text-brand-700 hover:underline dark:text-brand-400"
+              spinnerClassName="h-3.5 w-3.5 shrink-0 animate-spin"
+              className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline dark:text-brand-400"
             >
               {isBn ? 'সবগুলো দেখুন →' : 'View all →'}
-            </Link>
+            </NavLink>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {others.map((o) => (
-              <Link
+              <NavLink
                 key={o.id}
                 href={`/${locale}/notices/${o.slug}`}
+                spinnerPlacement="none"
+                pendingClassName="border-brand-500 ring-2 ring-brand-500/20 opacity-85"
                 className="group rounded-2xl border surface p-4 shadow-card hover:border-brand-400 transition"
               >
                 <div className="text-[11px] text-muted">
@@ -162,7 +167,7 @@ export default async function PublicNoticeDetailPage({
                 <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 dark:text-brand-400">
                   {isBn ? 'পড়ুন' : 'Read'} <ArrowRight className="h-3 w-3" />
                 </span>
-              </Link>
+              </NavLink>
             ))}
           </div>
         </section>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { Banknote, CheckCircle2, Plus, Wallet, X, XCircle } from 'lucide-react';
+import { Banknote, CheckCircle2, Loader2, Plus, Wallet, X, XCircle } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -46,6 +46,9 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
   const [error, setError] = useState('');
   const [leaveForm, setLeaveForm] = useState({ leaveType: 'CASUAL', startDate: '2027-01-10', endDate: '2027-01-11', reason: '' });
   const [payForm, setPayForm] = useState({ staffUserId: '', monthPeriod: '2027-02', basicSalary: 18000, allowance: 2000, festivalBonus: 0, deduction: 0 });
+  const [savingLeave, setSavingLeave] = useState(false);
+  const [savingPayroll, setSavingPayroll] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = () => {
     apiFetch<LeaveRow[]>('/b2/leaves').then(setLeaves).catch(() => {});
@@ -65,6 +68,7 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
   const submitLeave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSavingLeave(true);
     try {
       await apiFetch('/b2/leaves', { method: 'POST', body: JSON.stringify(leaveForm) });
       setLeaveOpen(false);
@@ -72,18 +76,23 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit leave request');
+    } finally {
+      setSavingLeave(false);
     }
   };
 
   const submitPayroll = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSavingPayroll(true);
     try {
       await apiFetch('/b2/payroll', { method: 'POST', body: JSON.stringify(payForm) });
       setPayOpen(false);
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save payroll draft');
+    } finally {
+      setSavingPayroll(false);
     }
   };
 
@@ -162,7 +171,23 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
                   <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${p.status === 'PAID' ? 'bg-brand-100 text-brand-800 dark:bg-brand-950/70 dark:text-brand-300' : 'surface-muted text-muted'}`}>{p.status}</span></td>
                   <td className="px-4 py-3 text-right">
                     {p.status === 'DRAFT' && canPayPayroll && (
-                      <button type="button" onClick={async () => { await apiFetch(`/b2/payroll/${p.id}/pay`, { method: 'POST', body: JSON.stringify({ method: 'BANK' }) }); load(); }} className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"><Banknote className="h-3.5 w-3.5" /> {isBn ? 'পরিশোধ' : 'Pay'}</button>
+                      <button
+                        type="button"
+                        disabled={busyId === `pay:${p.id}`}
+                        onClick={async () => {
+                          setBusyId(`pay:${p.id}`);
+                          try {
+                            await apiFetch(`/b2/payroll/${p.id}/pay`, { method: 'POST', body: JSON.stringify({ method: 'BANK' }) });
+                            load();
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition"
+                      >
+                        {busyId === `pay:${p.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Banknote className="h-3.5 w-3.5" />}
+                        {isBn ? 'পরিশোধ' : 'Pay'}
+                      </button>
                     )}
                   </td>
                 </tr>
@@ -186,8 +211,40 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
               <div className="flex items-center gap-2">
                 {l.status === 'PENDING' && canApproveLeave ? (
                   <>
-                    <button type="button" onClick={async () => { await apiFetch(`/b2/leaves/${l.id}/review`, { method: 'PATCH', body: JSON.stringify({ status: 'APPROVED' }) }); load(); }} className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700"><CheckCircle2 className="h-3.5 w-3.5" /> {isBn ? 'অনুমোদন' : 'Approve'}</button>
-                    <button type="button" onClick={async () => { await apiFetch(`/b2/leaves/${l.id}/review`, { method: 'PATCH', body: JSON.stringify({ status: 'REJECTED' }) }); load(); }} className="inline-flex items-center gap-1 rounded-xl border border-rose-300 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/30"><XCircle className="h-3.5 w-3.5" /> {isBn ? 'প্রত্যাখ্যান' : 'Reject'}</button>
+                    <button
+                      type="button"
+                      disabled={busyId !== null}
+                      onClick={async () => {
+                        setBusyId(`approve:${l.id}`);
+                        try {
+                          await apiFetch(`/b2/leaves/${l.id}/review`, { method: 'PATCH', body: JSON.stringify({ status: 'APPROVED' }) });
+                          load();
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition"
+                    >
+                      {busyId === `approve:${l.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                      {isBn ? 'অনুমোদন' : 'Approve'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId !== null}
+                      onClick={async () => {
+                        setBusyId(`reject:${l.id}`);
+                        try {
+                          await apiFetch(`/b2/leaves/${l.id}/review`, { method: 'PATCH', body: JSON.stringify({ status: 'REJECTED' }) });
+                          load();
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-300 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/30 transition"
+                    >
+                      {busyId === `reject:${l.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
+                      {isBn ? 'প্রত্যাখ্যান' : 'Reject'}
+                    </button>
                   </>
                 ) : (
                   <span className={`rounded-full px-3 py-1 text-xs font-bold ${l.status === 'APPROVED' ? 'bg-brand-100 text-brand-800 dark:bg-brand-950/70 dark:text-brand-300' : l.status === 'REJECTED' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'}`}>{l.status}</span>
@@ -223,7 +280,10 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ছুটির কারণ *' : 'Reason *'}</label>
               <textarea required rows={2} placeholder={isBn ? 'ছুটির কারণ লিখুন...' : 'Explain reason for leave...'} value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{isBn ? 'আবেদন জমা দিন' : 'Submit Request'}</button>
+            <button type="submit" disabled={savingLeave} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {savingLeave && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingLeave ? (isBn ? 'জমা হচ্ছে...' : 'Submitting...') : (isBn ? 'আবেদন জমা দিন' : 'Submit Request')}
+            </button>
           </form>
         </div>
       )}
@@ -249,7 +309,10 @@ export default function LeaveAndPayrollPage({ params }: { params: Promise<{ loca
               <label className="text-xs font-semibold">Eid Bonus<input type="number" value={payForm.festivalBonus} onChange={(e) => setPayForm({ ...payForm, festivalBonus: Number(e.target.value) })} className="mt-1 w-full rounded-xl border surface px-3 py-2 text-sm" /></label>
               <label className="text-xs font-semibold">Deduction<input type="number" value={payForm.deduction} onChange={(e) => setPayForm({ ...payForm, deduction: Number(e.target.value) })} className="mt-1 w-full rounded-xl border surface px-3 py-2 text-sm" /></label>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">Save Payroll Draft</button>
+            <button type="submit" disabled={savingPayroll} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {savingPayroll && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingPayroll ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'বেতন খসড়া সংরক্ষণ' : 'Save Payroll Draft')}
+            </button>
           </form>
         </div>
       )}

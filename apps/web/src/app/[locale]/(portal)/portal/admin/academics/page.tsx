@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { AlertTriangle, BookOpen, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { PERMISSIONS, type Locale } from '@ais/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
@@ -41,6 +41,8 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
   const [editingSubjId, setEditingSubjId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'section' | 'subject'; id: string; label: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [savingSec, setSavingSec] = useState(false);
+  const [savingSubj, setSavingSubj] = useState(false);
   const [secForm, setSecForm] = useState({ versionId: '', shiftId: '', classLevelId: '', name: '', capacity: 35, roomNumber: '' });
   const [subjForm, setSubjForm] = useState({ code: '', nameEn: '', nameBn: '', religion: '' });
   const [error, setError] = useState('');
@@ -94,6 +96,7 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
   const submitSection = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSavingSec(true);
     try {
       if (editingSecId) {
         await apiFetch(`/erp/sections/${editingSecId}`, { method: 'PATCH', body: JSON.stringify(secForm) });
@@ -106,6 +109,8 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : editingSecId ? 'Failed to update section' : 'Failed to create section');
+    } finally {
+      setSavingSec(false);
     }
   };
 
@@ -131,6 +136,7 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
   const submitSubject = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSavingSubj(true);
     try {
       if (editingSubjId) {
         await apiFetch(`/erp/subjects/${editingSubjId}`, { method: 'PATCH', body: JSON.stringify(subjForm) });
@@ -143,6 +149,8 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : editingSubjId ? 'Failed to update subject' : 'Failed to create subject');
+    } finally {
+      setSavingSubj(false);
     }
   };
 
@@ -325,7 +333,10 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
                 <input placeholder="e.g. 102" value={secForm.roomNumber} onChange={(e) => setSecForm({ ...secForm, roomNumber: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
               </div>
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{editingSecId ? (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes') : (isBn ? 'সেকশন তৈরি করুন' : 'Create Section')}</button>
+            <button type="submit" disabled={savingSec} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {savingSec && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingSec ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : editingSecId ? (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes') : (isBn ? 'সেকশন তৈরি করুন' : 'Create Section')}
+            </button>
           </form>
         </div>
       )}
@@ -352,7 +363,10 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'ধর্ম ভিত্তিক বিষয় (ঐচ্ছিক)' : 'Religion Routing (optional)'}</label>
               <input placeholder="e.g. Islam, Hindu" value={subjForm.religion} onChange={(e) => setSubjForm({ ...subjForm, religion: e.target.value })} className="w-full rounded-xl border surface px-3 py-2 text-sm" />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white">{editingSubjId ? (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes') : (isBn ? 'বিষয় তৈরি করুন' : 'Create Subject')}</button>
+            <button type="submit" disabled={savingSubj} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 transition">
+              {savingSubj && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingSubj ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : editingSubjId ? (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes') : (isBn ? 'বিষয় তৈরি করুন' : 'Create Subject')}
+            </button>
           </form>
         </div>
       )}
@@ -402,7 +416,7 @@ export default function AcademicsPage({ params }: { params: Promise<{ locale: st
                 onClick={confirmDelete}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                {deleteBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                 {deleteBusy ? (isBn ? 'মুছছে...' : 'Deleting...') : (isBn ? 'হ্যাঁ, মুছে ফেলুন' : 'Yes, Delete')}
               </button>
             </div>
